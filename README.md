@@ -111,6 +111,8 @@ Este repositório foi auditado para poder ficar público.
 - Nenhum dossiê, banco de estudo, PDF enviado ao Acervo ou histórico de
   conversa é versionado.
 - `app/context/student_profile.md`, `data/` e `.env` estão no `.gitignore`.
+- Exercícios soltos (`exercicios/` e `ex.py`) são material de estudo local e
+  também ficam fora do versionamento.
 - Chaves são lidas de `.env`; o repositório só publica `.env.example` com
   placeholders.
 - O histórico foi reescrito para remover uma chave exposta acidentalmente.
