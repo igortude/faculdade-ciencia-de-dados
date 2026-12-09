@@ -43,7 +43,7 @@ const ONBOARDING_SLIDES = [
                 `).join('')}
             </div>
             <p class="onb-muted">Amostra pequena e enviesada? Sim. Mas a ordem bate com OSSU, Microsoft
-            Data Science for Beginners e roadmap.sh — e é a sua realidade.</p>
+            Data Science for Beginners e roadmap.sh — e é a realidade do mercado.</p>
         `,
     },
     {

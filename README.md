@@ -104,6 +104,23 @@ quando o modelo local cai: veja [`DEPLOY.md`](DEPLOY.md).
   exposição pública.
 - `.env`, banco local e dossiê do aluno não são versionados.
 
+## Privacidade e dados
+
+Este repositório foi auditado para poder ficar público.
+
+- Nenhum dossiê, banco de estudo, PDF enviado ao Acervo ou histórico de
+  conversa é versionado.
+- `app/context/student_profile.md`, `data/` e `.env` estão no `.gitignore`.
+- Chaves são lidas de `.env`; o repositório só publica `.env.example` com
+  placeholders.
+- O histórico foi reescrito para remover uma chave exposta acidentalmente.
+  A chave antiga deve ser considerada comprometida e revogada no provedor.
+- Se você clonou uma versão anterior, apague o clone e faça um novo: os
+  commits antigos contêm o segredo.
+
+O app é single-user e não tem autenticação. Para acessar de fora da máquina,
+use túnel SSH ou VPN — não abra a porta na internet.
+
 ## Licença
 
-A definir antes de qualquer abertura pública do repositório.
+A definir.

@@ -2,7 +2,7 @@
 
 ## What This Is
 
-Plataforma de aprendizado pessoal guiada por IA que atua como uma universidade particular de Ciência de Dados. O sistema ensina progressivamente do zero, acompanha a evolução do aluno, gera aulas estruturadas, exercícios e revisões espaçadas — substituindo a grade fraca de uma faculdade EAD por um mentor inteligente e adaptativo.
+Plataforma de aprendizado guiada por IA que atua como uma universidade particular de Ciência de Dados. O sistema ensina progressivamente do zero, acompanha a evolução do aluno, gera aulas estruturadas, exercícios e revisões espaçadas — complementando a formação formal com um mentor inteligente e adaptativo.
 
 ## Core Value
 
@@ -40,8 +40,8 @@ O aluno sente que tem um professor particular de Data Science disponível 24h, q
 
 - **Ambiente**: Linux local com Ollama instalado e modelos disponíveis: `qwen3:8b` (mentor principal), `deepseek-coder:6.7b-instruct` (especialista técnico), `qwen2.5:7b`, `llama3.1`, `phi3:mini`
 - **Memória/RAG**: ChromaDB para armazenar progresso, revisões e histórico acadêmico
-- **Pesquisa web**: Tavily API (`SUA_CHAVE_TAVILY_AQUI`)
-- **Perfil do aluno**: definido em app/context/student_profile.md (não versionado)
+- **Pesquisa web**: Tavily API (chave em `.env`, nunca versionada)
+- **Perfil do aluno**: definido em `app/context/student_profile.md` (não versionado)
 - **Ponto de partida**: Semestre 1 (Fundamentos) — lógica, Python básico, matemática básica, terminal, Git, pensamento computacional
 - **Filosofia**: Ensino lento, progressivo, com analogias, exemplos reais, sem sobrecarga cognitiva
 

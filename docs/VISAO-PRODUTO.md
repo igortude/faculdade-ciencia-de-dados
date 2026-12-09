@@ -196,7 +196,7 @@ Responsável por:
 # Ferramentas
 
 ## Pesquisa Web
-- Tavily API (SUA_CHAVE_TAVILY_AQUI)
+- Tavily API (chave configurada em `.env`, nunca versionada)
 
 Objetivos:
 - buscar documentação oficial

@@ -28,8 +28,8 @@ Amostra de vagas do mercado:
 | GenAI / LLM | 22% |
 | Git / ETL | 17% |
 
-Amostra pequena e enviesada — mas é a realidade do mercado, e a ordem bate com OSSU,
-Microsoft Data Science for Beginners e roadmap.sh.
+Amostra pequena e enviesada — mas é a realidade do mercado, e a ordem bate com
+OSSU, Microsoft Data Science for Beginners e roadmap.sh.
 
 ## Como uma aula funciona
 

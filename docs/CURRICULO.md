@@ -87,10 +87,9 @@ ensina sob demanda. Só deixou de ser obrigatório na ordem:
 - **roadmap.sh — AI & Data Scientist 2026**
   (<https://roadmap.sh/ai-data-scientist>) — usado para conferir cobertura do
   que o mercado espera em 2026, não para definir ordem.
-- **Amostra de vagas do mercado brasileiro**: Python 52% ·
-  Inglês 50% · SQL 37% · Excel 22% · ML 22% · IA generativa/LLM 22% ·
-  ETL/Git 17%. É o dado que mais pesou: é o mercado real, não o
-  genérico.
+- **Amostra de vagas do mercado brasileiro**: Python 52% · Inglês 50% ·
+  SQL 37% · Excel 22% · ML 22% · IA generativa/LLM 22% · ETL/Git 17%.
+  É o dado que mais pesou: é o mercado real, não o genérico.
 
 ## 6. Primeira semana (o "primeiro dia de aula")
 

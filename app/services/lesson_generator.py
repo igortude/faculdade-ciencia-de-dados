@@ -246,7 +246,7 @@ SUGGESTED_TOPICS: dict[int, list[dict]] = {
         {"topic": "Introdução ao Cálculo: Derivadas e Otimização", "module": 3, "icon": "📉"},
         {"topic": "Dashboards Interativos com Plotly e Streamlit", "module": 4, "icon": "📟"},
         {"topic": "Storytelling com Dados e Apresentação de Insights", "module": 4, "icon": "🗣️"},
-        {"topic": "Projeto 2: Análise com Hipótese e Dashboard ", "module": 4, "icon": "🏁"},
+        {"topic": "Projeto 2: Análise com Hipótese e Dashboard", "module": 4, "icon": "🏁"},
     ],
     # 3º semestre — "machine learning que resolve problema": um modelo
     # entendido a fundo antes de virar colecionador de algoritmos.
@@ -264,7 +264,7 @@ SUGGESTED_TOPICS: dict[int, list[dict]] = {
         {"topic": "Validação Cruzada e Ajuste de Hiperparâmetros", "module": 3, "icon": "🧭"},
         {"topic": "Viés, Variância e Ética em Modelos (LGPD aplicada)", "module": 3, "icon": "⚖️"},
         {"topic": "Do Modelo ao Produto: API de predição com FastAPI", "module": 4, "icon": "🚀"},
-        {"topic": "Projeto 3: Modelo de Churn de Ponta a Ponta ", "module": 4, "icon": "🏁"},
+        {"topic": "Projeto 3: Modelo de Churn de Ponta a Ponta", "module": 4, "icon": "🏁"},
     ],
     # 4º semestre — "dados em escala + IA moderna + empregabilidade".
     4: [

@@ -50,7 +50,7 @@ Ordem inegociável do 1º semestre: Python → arquivos → Excel/Pandas →
 estatística descritiva → gráficos → Git → SQL → primeiro projeto.
 OOP, recursão, SVM e Big Data vêm depois, quando já houver base prática."""
 
-# Competências mais pedidas nas vagas lidas (amostra Brasil/remoto)
+# Competências mais pedidas nas vagas analisadas (amostra Brasil/remoto)
 MERCADO = "Python 52% · Inglês 50% · SQL 37% · Excel 22% · ML 22% · IA generativa/LLM 22% · ETL/Git 17%"
 
 
