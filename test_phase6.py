@@ -14,7 +14,7 @@ from main import app
 from app.services.database import DB_PATH, get_db_connection
 from app.config import settings
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://127.0.0.1:8000")  # Host local: o app recusa outros (DNS rebinding)
 
 @pytest.fixture(scope="module", autouse=True)
 def setup_test_db():

@@ -1,6 +1,15 @@
 """
-Serviço de execução segura de código Python em sandbox local para o aluno da ADSU.
-Permite executar scripts, capturar stdout/stderr e suporta renderização de gráficos.
+Execução do código Python do aluno, para estudo na própria máquina.
+
+Não é um sandbox de segurança: o código roda com as permissões do usuário
+que iniciou o app. As proteções aqui são de contenção:
+
+- processo separado, com tempo limite;
+- ambiente mínimo: as chaves de API e demais variáveis do servidor (.env)
+  não são repassadas ao código do aluno;
+- modo isolado do Python (-I), que ignora PYTHONPATH e o site do usuário.
+
+Quem protege o endpoint contra outros sites é o main.py (Host e Origin).
 """
 import asyncio
 import io
@@ -10,6 +19,15 @@ import tempfile
 import traceback
 
 TIMEOUT_SECONDS = 15
+
+# Só o necessário para o Python rodar e o matplotlib salvar gráficos.
+VARIAVEIS_REPASSADAS = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "SYSTEMROOT")
+
+
+def _ambiente_minimo() -> dict:
+    env = {k: os.environ[k] for k in VARIAVEIS_REPASSADAS if k in os.environ}
+    env.update({"PYTHONIOENCODING": "utf-8", "MPLBACKEND": "Agg", "PYTHONDONTWRITEBYTECODE": "1"})
+    return env
 
 async def execute_python_code(code: str) -> dict:
     """
@@ -55,10 +73,12 @@ if _has_plt and plt.get_fignums():
     try:
         proc = await asyncio.create_subprocess_exec(
             sys.executable,
+            "-I",
             tmp_path,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
-            cwd=tempfile.gettempdir()
+            cwd=tempfile.gettempdir(),
+            env=_ambiente_minimo(),
         )
 
         try:

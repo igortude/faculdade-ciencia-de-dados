@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.routers import chat, models, lessons, reviews, projects, acervo
 from app.config import settings
@@ -59,6 +60,21 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
+
+# O app não tem login e executa código do aluno. Por isso só atende pedidos
+# feitos para localhost (bloqueia DNS rebinding) e recusa escrita vinda de
+# páginas de outros sites (bloqueia CSRF, inclusive POST "simples" sem preflight).
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.ALLOWED_HOSTS)
+
+METODOS_DE_ESCRITA = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+@app.middleware("http")
+async def recusar_outras_origens(request, call_next):
+    origem = request.headers.get("origin")
+    if request.method in METODOS_DE_ESCRITA and origem and origem not in allowed_origins:
+        return JSONResponse(status_code=403, content={"detail": "Origem não permitida."})
+    return await call_next(request)
 
 # Servir arquivos estáticos no root e em /static
 static_dir = os.path.join(os.path.dirname(__file__), "app", "static")

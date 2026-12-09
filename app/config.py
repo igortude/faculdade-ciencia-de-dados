@@ -24,8 +24,18 @@ class Settings:
     PORT: int = int(os.getenv("PORT", "8000"))
     ALLOWED_ORIGINS: list = [
         orig.strip()
-        for orig in os.getenv("ALLOWED_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000").split(",")
+        for orig in os.getenv(
+            "ALLOWED_ORIGINS",
+            f"http://localhost:{os.getenv('PORT', '8000')},http://127.0.0.1:{os.getenv('PORT', '8000')}",
+        ).split(",")
         if orig.strip()
+    ]
+    # Nomes aceitos no cabeçalho Host. Bloqueia DNS rebinding: um site externo
+    # que aponte o próprio domínio para 127.0.0.1 não consegue falar com a API.
+    ALLOWED_HOSTS: list = [
+        host.strip()
+        for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+        if host.strip()
     ]
 
 

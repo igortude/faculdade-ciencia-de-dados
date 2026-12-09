@@ -26,7 +26,8 @@ from app.services.acervo_service import (
     search_acervo,
 )
 
-client = TestClient(app)
+# O app só aceita Host localhost/127.0.0.1 (proteção contra DNS rebinding).
+client = TestClient(app, base_url="http://127.0.0.1:8000")
 
 
 @pytest.fixture(scope="module", autouse=True)
