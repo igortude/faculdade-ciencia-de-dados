@@ -34,6 +34,33 @@ function renderMarkdown(md) {
     return escapeHtmlText(text);
 }
 
+// Aviso flutuante usado por todas as telas. A mensagem entra como texto,
+// nunca como HTML: algumas trazem o "detail" devolvido pelo servidor.
+function mostrarAviso(message) {
+    let container = document.getElementById('toast-container');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'toast-container';
+        Object.assign(container.style, {
+            position: 'fixed', bottom: '20px', right: '20px', zIndex: '9999',
+            display: 'flex', flexDirection: 'column', gap: '10px',
+        });
+        document.body.appendChild(container);
+    }
+    const toast = document.createElement('div');
+    toast.className = 'streak-toast active';
+    Object.assign(toast.style, { position: 'relative', bottom: '0', right: '0' });
+    const texto = document.createElement('span');
+    texto.className = 'toast-text';
+    texto.textContent = String(message ?? '');
+    toast.appendChild(texto);
+    container.appendChild(toast);
+    setTimeout(() => {
+        toast.classList.remove('active');
+        setTimeout(() => toast.remove(), 400);
+    }, 3000);
+}
+
 // =============================================================
 // AutoPair — bracket & quote auto-completion for code textareas
 // =============================================================
@@ -960,6 +987,11 @@ class ExerciseManager {
 }
 
 class AdsuApp {
+    // Acervo e Projetos chamam this.app.showToast(...).
+    showToast(message) {
+        mostrarAviso(message);
+    }
+
     constructor() {
         this.baseUrl = window.location.origin;
         this.conversationHistory = [];
@@ -1711,33 +1743,7 @@ class RevisionManager {
     }
 
     showToast(message) {
-        let container = document.getElementById('toast-container');
-        if (!container) {
-            container = document.createElement('div');
-            container.id = 'toast-container';
-            container.style.position = 'fixed';
-            container.style.bottom = '20px';
-            container.style.right = '20px';
-            container.style.zIndex = '9999';
-            container.style.display = 'flex';
-            container.style.flexDirection = 'column';
-            container.style.gap = '10px';
-            document.body.appendChild(container);
-        }
-        
-        const toast = document.createElement('div');
-        toast.className = 'streak-toast active';
-        toast.style.position = 'relative';
-        toast.style.bottom = '0';
-        toast.style.right = '0';
-        toast.innerHTML = `<span class="toast-emoji">🔄</span> <span class="toast-text">${message}</span>`;
-        
-        container.appendChild(toast);
-        
-        setTimeout(() => {
-            toast.classList.remove('active');
-            setTimeout(() => toast.remove(), 400);
-        }, 3000);
+        mostrarAviso(message);
     }
 }
 
