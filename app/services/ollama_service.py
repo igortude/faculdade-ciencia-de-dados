@@ -118,7 +118,7 @@ async def stream_chat(
     messages.append({"role": "user", "content": message})
 
     payload = {
-        "model": model,
+        "model": local_model,
         "messages": messages,
         "stream": True,
         "options": default_options,
