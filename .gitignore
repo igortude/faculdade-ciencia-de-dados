@@ -1,36 +1,103 @@
-# Segredos
+# ============================================================
+# Segredos e configuração local
+# ============================================================
 .env
+.env.*
+!.env.example
 *.key
 *.pem
+*.p12
+*.pfx
+secrets/
+credentials.json
+service-account*.json
 
-# Ambiente virtual
+# ============================================================
+# Ambiente virtual e artefatos de build
+# ============================================================
 venv/
 .venv/
+env/
+ENV/
+.python-version
+pip-wheel-metadata/
+*.egg-info/
+build/
+dist/
 
-# Dados locais (SQLite + ChromaDB)
+# ============================================================
+# Dados locais (SQLite + ChromaDB + Acervo)
+# ============================================================
 data/
 *.db
 *.db-wal
 *.db-shm
+*.sqlite
+*.sqlite3
+chroma/
+acervo/
 
-# Cache / build
-__pycache__/
-*.pyc
-.pytest_cache/
-.ruff_cache/
-.mypy_cache/
-
-# Ferramentas locais de agentes (não fazem parte do ADSU)
-.agents/
-skills-lock.json
-
-# Backups de ambiente (contêm chaves)
-.env.bak*
-.env.*
-*.bak
-
-# Dossiê pessoal do aluno (não versionar: o repo pode ficar público)
+# ============================================================
+# Dossiê e material pessoal de estudo
+# ============================================================
 app/context/student_profile.md
-
-# Briefing pessoal de estudo (não versionar)
 ESTUDO-BRIEFING.md
+exercicios/
+ex.py
+
+# ============================================================
+# Cache, testes e cobertura
+# ============================================================
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.tox/
+.nox/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# ============================================================
+# Jupyter
+# ============================================================
+.ipynb_checkpoints/
+
+# ============================================================
+# Logs, temporários e backups
+# ============================================================
+*.log
+logs/
+*.pid
+*.tmp
+*.temp
+tmp/
+temp/
+*.bak
+*.backup
+*.orig
+*.rej
+*.swp
+*~
+
+# ============================================================
+# Sistema operacional e editores
+# ============================================================
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.code-workspace
+
+# ============================================================
+# Ferramentas locais de agentes (não fazem parte do ADSU)
+# ============================================================
+.agents/
+.opencode/
+.claude/settings.local.json
+skills-lock.json
