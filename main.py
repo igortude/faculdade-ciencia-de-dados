@@ -10,11 +10,12 @@ import uvicorn
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.routers import chat, models, lessons, reviews, projects
 from app.config import settings
+from app.services.ollama_service import ModelUnavailable
 from app.services.memory_service import init_collections, get_collection_stats
 from app.services.database import (
     init_db, 
@@ -65,6 +66,12 @@ if not os.path.exists(static_dir):
     os.makedirs(static_dir)
 
 app.mount("/static", StaticFiles(directory=static_dir), name="static")
+
+
+@app.exception_handler(ModelUnavailable)
+async def model_unavailable_handler(request, exc: ModelUnavailable):
+    """Ollama fora do ar: devolve 503 com instrução, não 500 genérico."""
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
 
 @app.get("/")
 async def read_index():

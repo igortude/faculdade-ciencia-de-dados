@@ -82,3 +82,26 @@ dezenas de modelos. A escolha fica salva em `localStorage` no navegador.
 A decisão "Arena ou Ollama" é explícita em `app/services/model_catalog.py`
 (catálogo + prefixo `arena:`), não mais por adivinhação do nome.
 Se `ARENA_API_KEY` estiver vazia, o app ignora modelos remotos e usa o Ollama.
+
+## Ollama como serviço
+
+O mentor local depende do Ollama. Ele roda como serviço de **usuário**:
+
+```bash
+systemctl --user enable --now ollama.service
+systemctl --user status ollama.service
+```
+
+O `adsu.service` declara `Wants=ollama.service`, então sobe junto.
+
+> Existe também `/etc/systemd/system/ollama.service` (sistema, **desabilitado**).
+> Não habilite os dois — brigam pela porta 11434. O de usuário foi escolhido
+> porque não exige sudo e o linger já está ativo.
+
+## Se o Ollama cair
+
+O app degrada em vez de quebrar:
+
+- `/api/chat` com modelo local → mensagem amigável no stream
+- endpoints que geram texto (dicas, lições) → **HTTP 503** com instrução
+- modelos da **Arena continuam funcionando** (útil como plano B)

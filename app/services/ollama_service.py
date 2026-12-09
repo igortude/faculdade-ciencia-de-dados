@@ -11,6 +11,10 @@ from app.config import settings
 from app.services.model_catalog import is_arena_model, normalize_model_name
 
 
+class ModelUnavailable(RuntimeError):
+    """Nenhum provedor de modelo respondeu (Ollama offline / Arena fora)."""
+
+
 async def list_models() -> list[dict]:
     """Retorna lista de modelos disponíveis no Ollama."""
     async with httpx.AsyncClient(timeout=10.0) as client:
@@ -136,28 +140,36 @@ async def stream_chat(
         "options": default_options,
     }
 
-    async with httpx.AsyncClient(timeout=120.0) as client:
-        async with client.stream(
-            "POST",
-            f"{settings.OLLAMA_BASE_URL}/api/chat",
-            json=payload,
-        ) as response:
-            response.raise_for_status()
-            async for line in response.aiter_lines():
-                if not line:
-                    continue
-                try:
-                    data = json.loads(line)
-                    token = data.get("message", {}).get("content", "")
-                    if token:
-                        # Escapa quebras de linha para SSE
-                        token_escaped = token.replace("\n", "\\n")
-                        yield f"data: {token_escaped}\n\n"
-                    if data.get("done"):
-                        yield "data: [DONE]\n\n"
-                        break
-                except json.JSONDecodeError:
-                    continue
+    try:
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            async with client.stream(
+                "POST",
+                f"{settings.OLLAMA_BASE_URL}/api/chat",
+                json=payload,
+            ) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if not line:
+                        continue
+                    try:
+                        data = json.loads(line)
+                        token = data.get("message", {}).get("content", "")
+                        if token:
+                            # Escapa quebras de linha para SSE
+                            token_escaped = token.replace("\n", "\\n")
+                            yield f"data: {token_escaped}\n\n"
+                        if data.get("done"):
+                            yield "data: [DONE]\n\n"
+                            break
+                    except json.JSONDecodeError:
+                        continue
+    except httpx.ConnectError:
+        msg = (
+            f"⚠️ Ollama offline em {settings.OLLAMA_BASE_URL}. "
+            "Rode: systemctl --user start ollama — ou selecione um modelo da Arena."
+        )
+        yield f"data: {msg}\n\n"
+        yield "data: [DONE]\n\n"
 
 
 async def generate_full_chat(
@@ -195,18 +207,22 @@ async def generate_full_chat(
             "temperature": 0.7,
         }
 
-        async with httpx.AsyncClient(timeout=120.0) as client:
-            resp = await client.post(
-                f"{settings.ARENA_BASE_URL}/chat/completions",
-                headers=headers,
-                json=payload,
-            )
-            resp.raise_for_status()
-            data = resp.json()
-            choices = data.get("choices") or []
-            if not choices:
-                return ""
-            return choices[0].get("message", {}).get("content", "")
+        try:
+            async with httpx.AsyncClient(timeout=120.0) as client:
+                resp = await client.post(
+                    f"{settings.ARENA_BASE_URL}/chat/completions",
+                    headers=headers,
+                    json=payload,
+                )
+                resp.raise_for_status()
+                data = resp.json()
+                choices = data.get("choices") or []
+                if not choices:
+                    return ""
+                return choices[0].get("message", {}).get("content", "")
+        except (httpx.HTTPError, ValueError) as e:
+            # Arena fora do ar: continua para o Ollama local em vez de 500.
+            print(f"[Arena.ai] falhou ({e}); usando Ollama local")
 
     model = normalize_model_name(model) if (model and ":" in model) else settings.MENTOR_MODEL
     history = history or []
@@ -235,24 +251,30 @@ async def generate_full_chat(
     }
 
     accumulated = []
-    async with httpx.AsyncClient(timeout=120.0) as client:
-        async with client.stream(
-            "POST",
-            f"{settings.OLLAMA_BASE_URL}/api/chat",
-            json=payload,
-        ) as response:
-            response.raise_for_status()
-            async for line in response.aiter_lines():
-                if not line:
-                    continue
-                try:
-                    data = json.loads(line)
-                    token = data.get("message", {}).get("content", "")
-                    if token:
-                        accumulated.append(token)
-                    if data.get("done"):
-                        break
-                except json.JSONDecodeError:
-                    continue
+    try:
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            async with client.stream(
+                "POST",
+                f"{settings.OLLAMA_BASE_URL}/api/chat",
+                json=payload,
+            ) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if not line:
+                        continue
+                    try:
+                        data = json.loads(line)
+                        token = data.get("message", {}).get("content", "")
+                        if token:
+                            accumulated.append(token)
+                        if data.get("done"):
+                            break
+                    except json.JSONDecodeError:
+                        continue
+    except httpx.ConnectError as e:
+        raise ModelUnavailable(
+            f"Ollama não respondeu em {settings.OLLAMA_BASE_URL}. "
+            "Rode: systemctl --user start ollama"
+        ) from e
 
     return "".join(accumulated)
