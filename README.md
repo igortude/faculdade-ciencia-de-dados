@@ -7,6 +7,28 @@ espaçada e projetos de portfólio.
 > Projeto pessoal em desenvolvimento. A visão completa do produto está em
 > [`docs/VISAO-PRODUTO.md`](docs/VISAO-PRODUTO.md).
 
+<p align="center">
+  <img src="docs/capturas/02-aula-gerada.png" alt="Aula gerada pelo mentor com modelo local: objetivo, conceito intuitivo e explicação técnica">
+</p>
+
+## Por que existe
+
+Estou no Tecnólogo em Ciência de Dados e queria estudar com método, não só
+assistir aula. Faltava alguém que soubesse em que ponto eu estava, me fizesse
+tentar antes de dar a resposta e cobrasse revisão. A ADSU é esse professor
+particular, rodando na minha máquina.
+
+## Telas
+
+As capturas usam dados de demonstração e o modelo local `qwen2.5-coder:3b`.
+
+| | |
+|---|---|
+| <img src="docs/capturas/01-guia-de-inicio.png" alt="Guia de início: método, rotina e plano de 90 dias"> | <img src="docs/capturas/03-mentor.png" alt="Mentor IA respondendo com exemplo de código"> |
+| **Guia de início** — método, rotina e plano de 90 dias | **Mentor IA** — sabe em que aula o aluno está |
+| <img src="docs/capturas/04-acervo.png" alt="Acervo com material indexado pelo aluno"> | <img src="docs/capturas/05-dashboard.png" alt="Dashboard com progresso, sequência de estudo e próxima aula"> |
+| **Acervo** — PDFs, páginas e trechos que o mentor consulta | **Dashboard** — progresso, sequência e próxima aula |
+
 ## O que tem dentro
 
 - **Mentor IA com contexto permanente** — sabe quem é o aluno, o nível real, a
@@ -19,7 +41,8 @@ espaçada e projetos de portfólio.
   e só mostra a solução depois de duas tentativas reais.
 - **Revisão espaçada (FSRS)** — flashcards gerados a partir das aulas.
 - **Pesquisa web** (Tavily) quando a pergunta exige dado fresco.
-- **Execução de código** com sandbox local.
+- **Execução de código** na própria máquina, com tempo limite e sem acesso
+  às chaves do `.env` (veja [Segurança](#segurança)).
 - **Múltiplos modelos** — Ollama local (grátis, offline) ou Arena.ai, incluindo
   os routers `coding-router-preview` e `claude-coding-router-preview`.
 - **Memória semântica** com ChromaDB: recupera notas de aulas anteriores.
@@ -99,14 +122,23 @@ quando o modelo local cai: veja [`DEPLOY.md`](DEPLOY.md).
 
 ## Segurança
 
-- O app **não tem autenticação**. Escuta em `127.0.0.1` por padrão.
-- O sandbox de execução de código é adequado para uso local, **não** para
-  exposição pública.
-- `.env`, banco local e dossiê do aluno não são versionados.
+A ADSU é feita para **um usuário, na própria máquina**. Ela não tem login e
+executa o código Python que o aluno escreve, então as proteções são estas:
+
+- **Só escuta em `127.0.0.1`.** Para acessar de fora, use túnel SSH ou VPN;
+  não abra a porta na internet.
+- **Só atende `Host` localhost/127.0.0.1**, o que bloqueia *DNS rebinding*
+  (um site externo apontando o próprio domínio para a sua máquina).
+- **Recusa escrita vinda de outros sites** (`Origin` diferente → 403),
+  inclusive POST simples que não passa por preflight de CORS.
+- **O código do aluno não vê as chaves**: roda em processo separado, com
+  `python -I`, ambiente mínimo e tempo limite de 15 s. Não é um sandbox de
+  segurança: ele tem as permissões do seu usuário.
+- **Respostas do modelo são sanitizadas** (DOMPurify) antes de virar HTML, e
+  as bibliotecas do CDN têm versão fixa com verificação de integridade (SRI).
+- `test_seguranca.py` cobre essas proteções.
 
 ## Privacidade e dados
-
-Este repositório foi auditado para poder ficar público.
 
 - Nenhum dossiê, banco de estudo, PDF enviado ao Acervo ou histórico de
   conversa é versionado.
@@ -115,13 +147,6 @@ Este repositório foi auditado para poder ficar público.
   também ficam fora do versionamento.
 - Chaves são lidas de `.env`; o repositório só publica `.env.example` com
   placeholders.
-- O histórico foi reescrito para remover uma chave exposta acidentalmente.
-  A chave antiga deve ser considerada comprometida e revogada no provedor.
-- Se você clonou uma versão anterior, apague o clone e faça um novo: os
-  commits antigos contêm o segredo.
-
-O app é single-user e não tem autenticação. Para acessar de fora da máquina,
-use túnel SSH ou VPN — não abra a porta na internet.
 
 ## Licença
 
