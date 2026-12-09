@@ -23,6 +23,10 @@ espaçada e projetos de portfólio.
 - **Múltiplos modelos** — Ollama local (grátis, offline) ou Arena.ai, incluindo
   os routers `coding-router-preview` e `claude-coding-router-preview`.
 - **Memória semântica** com ChromaDB: recupera notas de aulas anteriores.
+- **Acervo pessoal** — PDFs, páginas e trechos que o aluno adiciona viram fonte
+  de consulta do mentor, com citação. Não treina o modelo: dá biblioteca a ele.
+- **Guia de primeiro contato** — apresentação que abre sozinha na primeira vez
+  e ensina o método, a rotina e o plano de 90 dias.
 
 ## Stack
 
@@ -82,6 +86,8 @@ app/
   static/             # front-end
 docs/VISAO-PRODUTO.md # visão completa do produto
 docs/CURRICULO.md     # por que a ordem do curso é esta
+docs/ACERVO.md        # como o aluno ensina o modelo com o próprio material
+docs/PRIMEIROS-PASSOS.md # guia do dia 1 e plano de 90 dias
 DEPLOY.md             # deploy com systemd
 main.py               # entrada
 ```

@@ -28,6 +28,11 @@ def _get_client() -> chromadb.PersistentClient:
     return _chroma_client
 
 
+def get_chroma_client() -> chromadb.PersistentClient:
+    """Acesso público ao cliente ChromaDB (usado pelo acervo)."""
+    return _get_client()
+
+
 def init_collections() -> dict:
     """
     Inicializa todas as coleções necessárias.
@@ -58,11 +63,17 @@ def init_collections() -> dict:
         metadata={"description": "Cards de revisão espaçada (algoritmo FSRS)"},
     )
 
+    acervo = client.get_or_create_collection(
+        name="acervo",
+        metadata={"description": "Material do aluno: PDFs, páginas e notas (RAG)"},
+    )
+
     return {
         "lessons": lessons,
         "chat_memory": chat_memory,
         "difficulties": difficulties,
         "reviews": reviews,
+        "acervo": acervo,
     }
 
 
@@ -319,4 +330,38 @@ def get_collection_stats() -> dict:
         "chat_memory": client.get_or_create_collection("chat_memory").count(),
         "difficulties": client.get_or_create_collection("difficulties").count(),
         "reviews": client.get_or_create_collection("reviews").count(),
+        "acervo": client.get_or_create_collection("acervo").count(),
     }
+
+
+def reset_learning_memory() -> dict:
+    """
+    Remove o estado de aprendizado do ChromaDB: marcações de conclusão,
+    cartões de revisão e dificuldades registradas.
+
+    As seções de aulas já geradas e o acervo de material permanecem.
+    """
+    client = _get_client()
+    removed_completions = 0
+
+    lessons = client.get_or_create_collection("lessons")
+    try:
+        encontrados = lessons.get(where={"is_completion": True}, include=[])
+        ids = encontrados.get("ids") or []
+        if ids:
+            lessons.delete(ids=ids)
+            removed_completions = len(ids)
+    except Exception:
+        pass
+
+    for nome in ("reviews", "difficulties"):
+        colecao = client.get_or_create_collection(nome)
+        try:
+            encontrados = colecao.get(include=[])
+            ids = encontrados.get("ids") or []
+            if ids:
+                colecao.delete(ids=ids)
+        except Exception:
+            pass
+
+    return {"completions": removed_completions}

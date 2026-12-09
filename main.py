@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import chat, models, lessons, reviews, projects
+from app.routers import chat, models, lessons, reviews, projects, acervo
 from app.config import settings
 from app.services.ollama_service import ModelUnavailable
 from app.services.memory_service import init_collections, get_collection_stats
@@ -83,6 +83,7 @@ app.include_router(models.router)
 app.include_router(lessons.router)
 app.include_router(reviews.router)
 app.include_router(projects.router)
+app.include_router(acervo.router)
 
 
 @app.get("/health")

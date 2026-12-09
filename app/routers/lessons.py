@@ -13,7 +13,7 @@ Endpoints:
   GET  /api/student/progress   — Progresso do aluno
   GET  /api/student/suggest-next — Sugere próximo tópico de estudo
 """
-from fastapi import APIRouter, BackgroundTasks
+from fastapi import APIRouter, BackgroundTasks, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -93,6 +93,10 @@ class LessonCompleteRequest(BaseModel):
     score: int = Field(100, ge=0, le=100, description="Nota de performance (0-100)")
     lesson_sections: dict | None = Field(None, description="Seções da aula para indexar no ChromaDB")
     semester: int = Field(1, ge=1, le=4, description="Semestre do tópico")
+
+
+class ResetRequest(BaseModel):
+    confirm: str = Field(..., description='Confirmação literal: "ZERAR"')
 
 
 # ---------------------------------------------------------------------------
@@ -326,6 +330,25 @@ async def student_progress():
         "profile": profile,
         "by_semester": by_semester,
     }
+
+
+@router.post("/student/reset")
+async def reset_progress(body: ResetRequest):
+    """
+    Zera o progresso de estudo (aulas, flashcards, streak e aula atual).
+
+    Exige a confirmação literal "ZERAR" no corpo. O perfil pessoal, o portfólio
+    e o acervo de material são preservados.
+    """
+    if body.confirm.strip().upper() != "ZERAR":
+        raise HTTPException(status_code=400, detail='Envie {"confirm": "ZERAR"} para confirmar.')
+
+    from app.services.database import reset_student_progress
+    from app.services.memory_service import reset_learning_memory
+
+    sqlite_result = reset_student_progress()
+    chroma_result = reset_learning_memory()
+    return {"reset": True, **sqlite_result, **chroma_result}
 
 
 @router.get("/student/suggest-next")

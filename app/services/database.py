@@ -436,3 +436,29 @@ def complete_project_db(project_id: int, student_notes: str, github_url: str = N
     return affected > 0
 
 
+
+
+def reset_student_progress() -> dict:
+    """
+    Zera o progresso de estudo: aulas concluídas, flashcards, streak e aula atual.
+
+    Mantém o perfil pessoal (identidade, objetivos) e o portfólio de projetos já
+    entregues. O acervo de material também é preservado — é biblioteca, não progresso.
+    """
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("DELETE FROM completed_lessons")
+    lessons = cursor.rowcount
+
+    cursor.execute("DELETE FROM flashcards")
+    flashcards = cursor.rowcount
+
+    cursor.execute("UPDATE student_profile SET value = '0' WHERE key = 'study_streak'")
+    cursor.execute("UPDATE student_profile SET value = '' WHERE key = 'last_study_date'")
+    cursor.execute("DELETE FROM student_profile WHERE key = 'current_lesson'")
+
+    conn.commit()
+    conn.close()
+
+    return {"lessons": lessons, "flashcards": flashcards}

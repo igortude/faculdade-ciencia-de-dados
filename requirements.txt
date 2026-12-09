@@ -5,3 +5,4 @@ python-dotenv==1.0.1
 pydantic==2.7.0
 chromadb==0.5.3
 fsrs
+pypdf==5.1.0

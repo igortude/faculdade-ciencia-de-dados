@@ -205,6 +205,9 @@ class AppRouter {
             if (pageId === 'page-projetos' && window.projectManager) {
                 window.projectManager.loadActiveProject();
             }
+            if (pageId === 'page-acervo' && window.acervoManager) {
+                window.acervoManager.load();
+            }
         }
     }
 }
@@ -1741,11 +1744,255 @@ class SidebarManager {
     }
 }
 
+// =============================================================
+// AcervoManager — biblioteca pessoal que o mentor consulta (RAG)
+// =============================================================
+class AcervoManager {
+    constructor(app) {
+        this.app = app;
+        this.baseUrl = app.baseUrl;
+        this.escape = (text) => String(text == null ? '' : text)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        this.init();
+    }
+
+    init() {
+        const urlBtn = document.getElementById('btn-acervo-url');
+        const urlInput = document.getElementById('acervo-url-input');
+        if (urlBtn && urlInput) {
+            urlBtn.addEventListener('click', () => this.addUrl());
+            urlInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') this.addUrl();
+            });
+        }
+
+        const fileInput = document.getElementById('acervo-file-input');
+        if (fileInput) {
+            fileInput.addEventListener('change', () => {
+                const file = fileInput.files && fileInput.files[0];
+                if (file) this.uploadFile(file);
+                fileInput.value = '';
+            });
+        }
+
+        const noteBtn = document.getElementById('btn-acervo-note');
+        if (noteBtn) noteBtn.addEventListener('click', () => this.addNote());
+
+        const searchBtn = document.getElementById('btn-acervo-search');
+        const searchInput = document.getElementById('acervo-search-input');
+        if (searchBtn && searchInput) {
+            searchBtn.addEventListener('click', () => this.search());
+            searchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') this.search();
+            });
+        }
+
+        const refreshBtn = document.getElementById('btn-acervo-refresh');
+        if (refreshBtn) refreshBtn.addEventListener('click', () => this.load());
+    }
+
+    status(message, kind = 'info') {
+        const el = document.getElementById('acervo-inline-status');
+        if (!el) return;
+        if (!message) {
+            el.textContent = '';
+            el.className = 'acervo-status';
+            return;
+        }
+        el.textContent = message;
+        el.className = `acervo-status ${kind}`;
+    }
+
+    async load() {
+        try {
+            const res = await fetch(`${this.baseUrl}/api/acervo`);
+            if (!res.ok) throw new Error('Falha ao carregar o acervo');
+            const data = await res.json();
+            this.renderStats(data.stats || {});
+            this.renderSources(data.sources || []);
+        } catch (err) {
+            console.error('Erro ao carregar acervo:', err);
+            this.status('❌ Não consegui carregar o acervo.', 'error');
+        }
+    }
+
+    renderStats(stats) {
+        const sourcesEl = document.getElementById('acervo-sources-count');
+        const chunksEl = document.getElementById('acervo-chunks-count');
+        if (sourcesEl) sourcesEl.textContent = stats.sources || 0;
+        if (chunksEl) chunksEl.textContent = stats.chunks || 0;
+    }
+
+    renderSources(sources) {
+        const list = document.getElementById('acervo-sources-list');
+        if (!list) return;
+
+        if (!sources.length) {
+            list.innerHTML = '<p class="acervo-empty">Nenhum material ainda. Adicione uma URL ou um PDF ao lado.</p>';
+            return;
+        }
+
+        const icons = { url: '🌐', arquivo: '📄', nota: '✍️' };
+        list.innerHTML = sources.map((source) => {
+            const date = source.ingested_at ? new Date(source.ingested_at).toLocaleDateString('pt-BR') : '';
+            const origin = source.origin || '';
+            const shortOrigin = origin.length > 70 ? `${origin.slice(0, 70)}…` : origin;
+            return `
+                <div class="acervo-source" data-source-id="${this.escape(source.source_id)}">
+                    <div class="acervo-source-main">
+                        <div class="acervo-source-title">
+                            <span>${icons[source.kind] || '📚'}</span>
+                            <strong>${this.escape(source.title)}</strong>
+                        </div>
+                        <div class="acervo-source-meta">
+                            ${this.escape(shortOrigin)} · ${source.chunks} trechos · ${(source.chars || 0).toLocaleString('pt-BR')} caracteres${date ? ` · ${date}` : ''}
+                        </div>
+                    </div>
+                    <button class="acervo-remove" title="Remover do acervo">✕</button>
+                </div>
+            `;
+        }).join('');
+
+        list.querySelectorAll('.acervo-source').forEach((row) => {
+            const btn = row.querySelector('.acervo-remove');
+            if (!btn) return;
+            btn.addEventListener('click', () => this.remove(row.dataset.sourceId));
+        });
+    }
+
+    async addUrl() {
+        const input = document.getElementById('acervo-url-input');
+        const url = input ? input.value.trim() : '';
+        if (!url) return;
+
+        this.status('⏳ Baixando e indexando a página...', 'working');
+        try {
+            const res = await fetch(`${this.baseUrl}/api/acervo/url`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Falha ao adicionar URL');
+            input.value = '';
+            this.status(`✅ "${data.title}" indexado (${data.chunks} trechos).`, 'ok');
+            this.app.showToast('📚 Material adicionado ao acervo.');
+            this.load();
+        } catch (err) {
+            this.status(`❌ ${err.message}`, 'error');
+        }
+    }
+
+    async uploadFile(file) {
+        this.status(`⏳ Extraindo "${file.name}"...`, 'working');
+        try {
+            const res = await fetch(`${this.baseUrl}/api/acervo/arquivo`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/octet-stream',
+                    'X-Filename': file.name
+                },
+                body: file
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Falha ao indexar o arquivo');
+            this.status(`✅ "${data.title}" indexado (${data.chunks} trechos).`, 'ok');
+            this.app.showToast('📄 Arquivo adicionado ao acervo.');
+            this.load();
+        } catch (err) {
+            this.status(`❌ ${err.message}`, 'error');
+        }
+    }
+
+    async addNote() {
+        const titleEl = document.getElementById('acervo-note-title');
+        const textEl = document.getElementById('acervo-note-text');
+        const title = titleEl ? titleEl.value.trim() : '';
+        const text = textEl ? textEl.value.trim() : '';
+
+        if (title.length < 2) {
+            this.status('⚠️ Dê um título ao trecho.', 'error');
+            return;
+        }
+        if (text.length < 40) {
+            this.status('⚠️ O trecho precisa de pelo menos 40 caracteres.', 'error');
+            return;
+        }
+
+        this.status('⏳ Indexando o trecho...', 'working');
+        try {
+            const res = await fetch(`${this.baseUrl}/api/acervo/nota`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title, text })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Falha ao indexar o trecho');
+            titleEl.value = '';
+            textEl.value = '';
+            this.status(`✅ "${data.title}" indexado (${data.chunks} trechos).`, 'ok');
+            this.app.showToast('✍️ Trecho adicionado ao acervo.');
+            this.load();
+        } catch (err) {
+            this.status(`❌ ${err.message}`, 'error');
+        }
+    }
+
+    async search() {
+        const input = document.getElementById('acervo-search-input');
+        const output = document.getElementById('acervo-search-results');
+        const query = input ? input.value.trim() : '';
+        if (!query || !output) return;
+
+        output.innerHTML = '<p class="acervo-hint">Buscando...</p>';
+        try {
+            const res = await fetch(`${this.baseUrl}/api/acervo/busca?q=${encodeURIComponent(query)}&n=4`);
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Falha na busca');
+
+            if (!data.results.length) {
+                output.innerHTML = '<p class="acervo-hint">Nada encontrado. Adicione mais material ou mude a pergunta.</p>';
+                return;
+            }
+
+            output.innerHTML = data.results.map((item) => `
+                <div class="acervo-result">
+                    <div class="acervo-result-title">${this.escape(item.metadata?.title || 'Material')}</div>
+                    <div class="acervo-result-text">${this.escape((item.text || '').slice(0, 320))}…</div>
+                </div>
+            `).join('');
+        } catch (err) {
+            output.innerHTML = `<p class="acervo-hint">❌ ${this.escape(err.message)}</p>`;
+        }
+    }
+
+    async remove(sourceId) {
+        if (!sourceId) return;
+        if (!window.confirm('Remover esta fonte do acervo? As aulas já geradas não mudam.')) return;
+
+        try {
+            const res = await fetch(`${this.baseUrl}/api/acervo/${encodeURIComponent(sourceId)}`, {
+                method: 'DELETE'
+            });
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                throw new Error(data.detail || 'Falha ao remover');
+            }
+            this.status('🗑️ Fonte removida.', 'ok');
+            this.load();
+        } catch (err) {
+            this.status(`❌ ${err.message}`, 'error');
+        }
+    }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     window.adsuApp = new AdsuApp();
     window.lessonViewer = new LessonViewer(window.adsuApp);
     window.exerciseManager = new ExerciseManager(window.adsuApp);
     window.revisionManager = new RevisionManager(window.adsuApp);
+    window.acervoManager = new AcervoManager(window.adsuApp);
     window.projectManager = new ProjectManager(window.adsuApp);
     window.sidebarManager = new SidebarManager();
     window.appRouter = new AppRouter();

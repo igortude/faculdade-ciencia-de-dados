@@ -44,6 +44,12 @@
                     </span>
                     <span class="nav-text">Aulas</span>
                 </a>
+                <a href="#acervo" class="nav-item" data-target="page-acervo" data-label="Acervo">
+                    <span class="nav-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                    </span>
+                    <span class="nav-text">Acervo</span>
+                </a>
                 <a href="#exercicios" class="nav-item" data-target="page-exercicios" data-label="Exercícios">
                     <span class="nav-icon">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
@@ -86,6 +92,9 @@
                         <p class="user-role">Estudante Autônomo</p>
                     </div>
                 </div>
+                <button class="btn-onboarding" id="btn-open-onboarding" title="Abrir o guia de como começar">
+                    <span>🎓</span> Como começar
+                </button>
             </div>
         </aside>
 
@@ -299,6 +308,71 @@
             </section>
 
             <!-- 3. EXERCÍCIOS PAGE -->
+            <!-- ACERVO PAGE -->
+            <section id="page-acervo" class="page-view">
+                <header class="page-header">
+                    <div>
+                        <h1>Acervo — o material que o mentor aprende</h1>
+                        <p class="subtitle">Adicione PDFs, páginas ou trechos. O mentor consulta essa biblioteca antes de responder e cita a fonte.</p>
+                    </div>
+                    <div class="acervo-stats">
+                        <span><strong id="acervo-sources-count">0</strong> fontes</span>
+                        <span><strong id="acervo-chunks-count">0</strong> trechos</span>
+                    </div>
+                </header>
+
+                <div class="acervo-layout">
+                    <div class="acervo-column">
+                        <div class="glass-panel acervo-card">
+                            <h3>🌐 Adicionar URL</h3>
+                            <p class="acervo-hint">Página pública ou PDF. O texto é baixado e indexado no seu disco.</p>
+                            <div class="acervo-form-row">
+                                <input type="text" id="acervo-url-input" class="form-control" placeholder="https://..." />
+                                <button class="btn btn-primary" id="btn-acervo-url">Aprender</button>
+                            </div>
+                        </div>
+
+                        <div class="glass-panel acervo-card">
+                            <h3>📄 Adicionar arquivo</h3>
+                            <p class="acervo-hint">PDF, TXT, MD, CSV, DOCX, ODT ou RTF — até 20 MB.</p>
+                            <input type="file" id="acervo-file-input" class="acervo-file-input"
+                                   accept=".pdf,.txt,.md,.markdown,.csv,.tsv,.json,.py,.html,.htm,.docx,.odt,.rtf" />
+                        </div>
+
+                        <div class="glass-panel acervo-card">
+                            <h3>✍️ Colar trecho</h3>
+                            <p class="acervo-hint">Para sites que bloqueiam coleta: cole o texto e dê um título.</p>
+                            <input type="text" id="acervo-note-title" class="form-control"
+                                   placeholder="Título (ex: Aula 3 — Intervalo de confiança)" />
+                            <textarea id="acervo-note-text" class="form-control" rows="5"
+                                      placeholder="Cole aqui o conteúdo..."></textarea>
+                            <button class="btn btn-primary" id="btn-acervo-note">Adicionar ao acervo</button>
+                        </div>
+
+                        <div class="glass-panel acervo-card">
+                            <h3>🔎 Testar consulta</h3>
+                            <p class="acervo-hint">É assim que o mentor procura no seu material.</p>
+                            <div class="acervo-form-row">
+                                <input type="text" id="acervo-search-input" class="form-control" placeholder="Ex: o que é p-valor?" />
+                                <button class="btn btn-secondary" id="btn-acervo-search">Buscar</button>
+                            </div>
+                            <div id="acervo-search-results" class="acervo-search-results"></div>
+                        </div>
+                    </div>
+
+                    <div class="glass-panel acervo-card acervo-list-card">
+                        <div class="acervo-list-header">
+                            <h3>📚 Fontes no acervo</h3>
+                            <button class="btn btn-secondary" id="btn-acervo-refresh">Atualizar</button>
+                        </div>
+                        <div id="acervo-inline-status" class="acervo-status"></div>
+                        <div id="acervo-sources-list" class="acervo-sources-list">
+                            <p class="acervo-empty">Nenhum material ainda. Adicione uma URL ou um PDF ao lado.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
             <section id="page-exercicios" class="page-view">
                 <header class="page-header">
                     <div>
@@ -797,5 +871,6 @@
 
     <!-- Application Script -->
     <script src="/static/js/app.js"></script>
+    <script src="/static/js/onboarding.js"></script>
 </body>
 </html>

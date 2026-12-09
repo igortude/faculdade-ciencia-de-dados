@@ -10,6 +10,7 @@ from typing import AsyncGenerator
 from app.config import settings
 from app.services.ollama_service import stream_chat, generate_full_chat
 from app.services.memory_service import query_lessons, query_chat_history, add_chat_message
+from app.services.acervo_service import search_acervo
 from app.services.research_service import search_web, format_research_results, should_trigger_research
 from app.services.mentor_context import (
     build_mentor_context,
@@ -204,6 +205,21 @@ async def stream_mentor_response(
         pass  # RAG é best-effort, não deve quebrar o chat
 
     # ---------------------------------------------------------------------------
+    # Acervo do aluno — material que ele adicionou (PDF, URL, nota)
+    # Tem prioridade sobre as notas de aula: é a fonte que ele escolheu estudar.
+    # ---------------------------------------------------------------------------
+    acervo = ""
+    try:
+        trechos = search_acervo(query_text=message, n_results=2)
+        if trechos:
+            acervo = "\n".join(
+                f"- ({t['metadata'].get('title', 'material do aluno')}) {t['text'][:350]}"
+                for t in trechos
+            )
+    except Exception:
+        pass  # Acervo é best-effort, não deve quebrar o chat
+
+    # ---------------------------------------------------------------------------
     # Pesquisa Web (Tavily) — ativa quando a pergunta demanda dados frescos
     # ---------------------------------------------------------------------------
     pesquisa = ""
@@ -234,6 +250,15 @@ async def stream_mentor_response(
             "\n\n<notas_de_aulas_anteriores>\n"
             f"{notas}\n"
             "</notas_de_aulas_anteriores>"
+        )
+    if acervo:
+        system_prompt += (
+            "\n\n<acervo_do_aluno>\n"
+            "Material que o próprio aluno adicionou. Trate como fonte primária: "
+            "baseie a resposta nele e cite o título entre parênteses. "
+            "Se o material não cobrir a pergunta, complete com seu conhecimento e diga o que veio de onde.\n"
+            f"{acervo}\n"
+            "</acervo_do_aluno>"
         )
     if pesquisa:
         system_prompt += f"\n\n<pesquisa_web>\n{pesquisa}\n</pesquisa_web>"
@@ -289,6 +314,27 @@ async def generate_lesson_stream(
     if lesson_prompt is None:
         lesson_type = detect_lesson_type(topic)
         lesson_prompt = build_lesson_prompt(topic, semester, module, lesson_type)
+
+    # Acervo do aluno como fonte principal da aula, quando houver material
+    # relacionado ao tópico. Vai na mensagem, não no system prompt, para não
+    # competir com a persona do mentor.
+    try:
+        trechos = search_acervo(query_text=topic, n_results=3)
+        if trechos:
+            material = "\n\n".join(
+                f"[{t['metadata'].get('title', 'material do aluno')}]\n{t['text'][:900]}"
+                for t in trechos
+            )
+            lesson_prompt += (
+                "\n\n<material_do_aluno>\n"
+                "O aluno adicionou este material ao acervo. Use-o como fonte principal "
+                "da aula, citando o título. Se ele não cobrir o tópico, complete com "
+                "seu conhecimento e deixe claro o que veio de onde.\n\n"
+                f"{material}\n"
+                "</material_do_aluno>"
+            )
+    except Exception:
+        pass
 
     model, system_prompt = get_mentor_model(topic, force_coder=force_coder, custom_model=custom_model)
 
