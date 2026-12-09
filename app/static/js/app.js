@@ -5,6 +5,36 @@
  */
 
 // =============================================================
+// Markdown seguro — sanitiza a saída do modelo antes do innerHTML
+// =============================================================
+// O conteúdo exibido vem do modelo local e de material indexado (PDFs,
+// páginas web). Sem sanitização, um trecho malicioso pode virar HTML
+// executável (XSS) no navegador. Todo Markdown passa por aqui.
+function escapeHtmlText(text) {
+    return String(text == null ? '' : text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+function renderMarkdown(md) {
+    const text = (md == null) ? '' : String(md);
+    let html;
+    if (typeof marked !== 'undefined' && typeof marked.parse === 'function') {
+        html = marked.parse(text);
+    } else {
+        return escapeHtmlText(text);
+    }
+    if (typeof DOMPurify !== 'undefined' && typeof DOMPurify.sanitize === 'function') {
+        return DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });
+    }
+    // Fallback: se o DOMPurify não carregar, exibe texto puro em vez de HTML.
+    return escapeHtmlText(text);
+}
+
+// =============================================================
 // AutoPair — bracket & quote auto-completion for code textareas
 // =============================================================
 class AutoPair {
@@ -349,7 +379,7 @@ class LessonViewer {
                         // Handle newlines
                         accumulated += token.replace(/\\n/g, '\n');
                         this.generatedContent = accumulated;
-                        this.streamOutput.innerHTML = marked.parse(accumulated);
+                        this.streamOutput.innerHTML = renderMarkdown(accumulated);
                         
                         // Progressive highlight
                         this.streamOutput.querySelectorAll('pre code').forEach((block) => {
@@ -737,7 +767,7 @@ class ExerciseManager {
 
         // Render statement Markdown
         if (this.statementContent) {
-            this.statementContent.innerHTML = marked.parse(ex.statement);
+            this.statementContent.innerHTML = renderMarkdown(ex.statement);
         }
 
         // Restore saved draft OR clear input for new exercise
@@ -835,7 +865,7 @@ class ExerciseManager {
                 this.feedbackArea.classList.add('feedback-correct');
                 this.feedbackIcon.innerText = '✅';
                 this.feedbackTitle.innerText = result.feedback || 'Excelente!';
-                this.feedbackExplanation.innerHTML = marked.parse(result.explanation || 'Sua resposta está correta!');
+                this.feedbackExplanation.innerHTML = renderMarkdown(result.explanation || 'Sua resposta está correta!');
                 
                 this.completedIds.add(ex.id);
                 this.renderNavList();
@@ -849,7 +879,7 @@ class ExerciseManager {
                 this.feedbackArea.classList.add('feedback-incorrect');
                 this.feedbackIcon.innerText = '❌';
                 this.feedbackTitle.innerText = result.feedback || 'Tente novamente';
-                this.feedbackExplanation.innerHTML = marked.parse(result.explanation || 'Alguma coisa não está certa. Peça uma dica!');
+                this.feedbackExplanation.innerHTML = renderMarkdown(result.explanation || 'Alguma coisa não está certa. Peça uma dica!');
                 
                 if (this.attempts >= 3 && this.solutionBtn) {
                     this.solutionBtn.classList.add('visible');
@@ -899,7 +929,7 @@ class ExerciseManager {
             this.feedbackArea.className = 'exercise-feedback-area visible feedback-hint';
             this.feedbackIcon.innerText = '💡';
             this.feedbackTitle.innerText = 'Dica Pedagógica';
-            this.feedbackExplanation.innerHTML = `<p>${result.hint}</p>`;
+            this.feedbackExplanation.innerHTML = renderMarkdown(result.hint || '');
 
         } catch (error) {
             console.error('Erro ao buscar dica:', error);
@@ -917,7 +947,7 @@ class ExerciseManager {
         this.feedbackIcon.innerText = '🔓 Solução';
         this.feedbackTitle.innerText = 'Raciocínio de Resolução';
         this.feedbackExplanation.innerHTML = `
-            <p><strong>Conceito Chave esperado:</strong> ${ex.expected_concept}</p>
+            <p><strong>Conceito Chave esperado:</strong> ${escapeHtmlText(ex.expected_concept)}</p>
             <p>Tente formular uma resposta que contenha esses conceitos principais. Se for código, certifique-se de definir as variáveis corretamente.</p>
         `;
     }
@@ -1429,7 +1459,7 @@ class AdsuApp {
                             if (token.trim() === '[DONE]') break;
 
                             accumulated += token.replace(/\\n/g, '\n');
-                            bubbleContent.innerHTML = marked.parse(accumulated);
+                            bubbleContent.innerHTML = renderMarkdown(accumulated);
                             
                             // Highlight
                             bubbleContent.querySelectorAll('pre code').forEach((block) => {
@@ -1617,7 +1647,7 @@ class RevisionManager {
         
         // Renderiza Markdown da resposta
         if (this.backAnswer) {
-            this.backAnswer.innerHTML = typeof marked !== 'undefined' ? marked.parse(card.answer) : card.answer;
+            this.backAnswer.innerHTML = renderMarkdown(card.answer);
             // Highlight code blocks
             this.backAnswer.querySelectorAll('pre code').forEach((block) => {
                 if (typeof hljs !== 'undefined') hljs.highlightElement(block);
@@ -2169,21 +2199,28 @@ class ProjectManager {
         
         let githubHtml = '';
         if (proj.github_url) {
-            githubHtml = `
-                <a href="${proj.github_url}" target="_blank" class="github-badge-link">
-                    📁 Repositório Git
-                </a>
-            `;
+            let safeUrl = '';
+            try {
+                const u = new URL(proj.github_url.trim(), window.location.origin);
+                if (u.protocol === 'http:' || u.protocol === 'https:') safeUrl = u.href;
+            } catch (e) { safeUrl = ''; }
+            if (safeUrl) {
+                githubHtml = `
+                    <a href="${escapeHtmlText(safeUrl)}" target="_blank" rel="noopener noreferrer" class="github-badge-link">
+                        📁 Repositório Git
+                    </a>
+                `;
+            }
         }
         
         card.innerHTML = `
             <div>
                 <div class="portfolio-card-header">
-                    <span class="project-tag">${proj.topic_id}</span>
+                    <span class="project-tag">${escapeHtmlText(proj.topic_id)}</span>
                     <span class="portfolio-date">${dateStr}</span>
                 </div>
-                <h3>${proj.title}</h3>
-                <p class="portfolio-notes">${proj.student_notes || 'Sem anotações registradas.'}</p>
+                <h3>${escapeHtmlText(proj.title)}</h3>
+                <p class="portfolio-notes">${escapeHtmlText(proj.student_notes || 'Sem anotações registradas.')}</p>
             </div>
             <div class="portfolio-footer-row">
                 ${githubHtml}

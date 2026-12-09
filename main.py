@@ -130,9 +130,12 @@ if __name__ == "__main__":
     print(f"\n🎓 ADSU iniciando em http://localhost:{settings.PORT}")
     print(f"   Mentor: {settings.MENTOR_MODEL}")
     print(f"   Ollama: {settings.OLLAMA_BASE_URL}\n")
+    # Servidor de uso pessoal: escuta só em localhost e sem reload automático.
+    # Expor em 0.0.0.0 daria acesso à rede local sem autenticação; reload abre
+    # um processo extra de observação de arquivos desnecessário em uso normal.
     uvicorn.run(
         "main:app",
-        host="0.0.0.0",
+        host="127.0.0.1",
         port=settings.PORT,
-        reload=True,
+        reload=os.getenv("ADSU_RELOAD", "false").lower() in ("true", "1", "yes"),
     )
