@@ -1,0 +1,1976 @@
+/**
+ * ADSU — Alternative Data Science University
+ * Core client-side JavaScript application logic, SPA router, and API integrations.
+ * Phase 4: Memória & Pesquisa implementation.
+ */
+
+// =============================================================
+// AutoPair — bracket & quote auto-completion for code textareas
+// =============================================================
+class AutoPair {
+    constructor() {
+        this.pairs = {
+            '{': '}',
+            '[': ']',
+            '(': ')',
+            '"': '"',
+            "'": "'"
+        };
+        this.structuralPairs = { '{': '}', '[': ']', '(': ')' };
+        this.closers = new Set(Object.values(this.pairs));
+        this.openers = new Set(Object.keys(this.pairs));
+    }
+
+    /** Attach auto-pair behavior to a textarea element. */
+    attach(textarea) {
+        if (!textarea) return;
+        textarea.addEventListener('keydown', (e) => this._handleKeydown(e));
+    }
+
+    _handleKeydown(e) {
+        const ta = e.target;
+        const start = ta.selectionStart;
+        const end   = ta.selectionEnd;
+        const value = ta.value;
+        const key   = e.key;
+
+        // ── Tab → 4 spaces (prevent focus loss) ──────────────────────
+        if (key === 'Tab') {
+            e.preventDefault();
+            this._insert(ta, start, end, '    ', 4);
+            return;
+        }
+
+        // ── Auto-close opening delimiters ─────────────────────────────
+        if (this.openers.has(key)) {
+            // If text is selected, wrap selection with the pair
+            if (start !== end) {
+                e.preventDefault();
+                const selected = value.substring(start, end);
+                const closer = this.pairs[key];
+                this._replaceSelection(ta, start, end, key + selected + closer, start + 1, end + 1);
+                return;
+            }
+
+            // For quotes: if next char is already the same quote, just skip over
+            if ((key === '"' || key === "'") && value[start] === key) {
+                e.preventDefault();
+                ta.setSelectionRange(start + 1, start + 1);
+                return;
+            }
+
+            // Don't auto-close if next char is a word character (avoid breaking typing)
+            const nextChar = value[start];
+            if (nextChar && /\w/.test(nextChar) && key !== '"' && key !== "'") {
+                return; // let browser handle normally
+            }
+
+            e.preventDefault();
+            const closer = this.pairs[key];
+            this._insert(ta, start, end, key + closer, 1);
+            return;
+        }
+
+        // ── Skip over existing closing delimiter ─────────────────────
+        if (this.closers.has(key) && start === end && value[start] === key) {
+            // Only skip for structural pairs (not quotes, which may be mid-word)
+            if (this.structuralPairs[this._openerOf(key)]) {
+                e.preventDefault();
+                ta.setSelectionRange(start + 1, start + 1);
+                return;
+            }
+        }
+
+        // ── Backspace: delete both chars if cursor is between a pair ──
+        if (key === 'Backspace' && start === end && start > 0) {
+            const prev = value[start - 1];
+            const next = value[start];
+            if (this.openers.has(prev) && this.pairs[prev] === next) {
+                e.preventDefault();
+                const before = value.substring(0, start - 1);
+                const after  = value.substring(start + 1);
+                ta.value = before + after;
+                ta.setSelectionRange(start - 1, start - 1);
+                ta.dispatchEvent(new Event('input'));
+                return;
+            }
+        }
+
+        // ── Enter: smart indent between structural pair ───────────────
+        if (key === 'Enter' && start === end) {
+            const prev = value[start - 1];
+            const next = value[start];
+            if (this.structuralPairs[prev] === next) {
+                e.preventDefault();
+                // Detect current line indentation
+                const lineStart  = value.lastIndexOf('\n', start - 1) + 1;
+                const currentLine = value.substring(lineStart, start);
+                const indent      = currentLine.match(/^(\s*)/)[1];
+                const inner       = indent + '    '; // 4-space indent
+                const before = value.substring(0, start);
+                const after  = value.substring(end);
+                ta.value = before + '\n' + inner + '\n' + indent + after;
+                // Place cursor at the indented inner line
+                ta.setSelectionRange(start + 1 + inner.length, start + 1 + inner.length);
+                ta.dispatchEvent(new Event('input'));
+                return;
+            }
+        }
+    }
+
+    _openerOf(closer) {
+        for (const [o, c] of Object.entries(this.pairs)) {
+            if (c === closer) return o;
+        }
+        return null;
+    }
+
+    _insert(ta, start, end, text, cursorOffset) {
+        const before = ta.value.substring(0, start);
+        const after  = ta.value.substring(end);
+        ta.value = before + text + after;
+        ta.setSelectionRange(start + cursorOffset, start + cursorOffset);
+        ta.dispatchEvent(new Event('input'));
+    }
+
+    _replaceSelection(ta, start, end, text, cursorStart, cursorEnd) {
+        const before = ta.value.substring(0, start);
+        const after  = ta.value.substring(end);
+        ta.value = before + text + after;
+        ta.setSelectionRange(cursorStart, cursorEnd);
+        ta.dispatchEvent(new Event('input'));
+    }
+}
+
+const autoPair = new AutoPair();
+
+class AppRouter {
+    constructor() {
+        this.navItems = document.querySelectorAll('.nav-item');
+        this.pageViews = document.querySelectorAll('.page-view');
+        this.init();
+    }
+
+    init() {
+        // Handle nav item clicks
+        this.navItems.forEach(item => {
+            item.addEventListener('click', (e) => {
+                e.preventDefault();
+                const targetId = item.getAttribute('data-target');
+                this.navigateTo(targetId);
+            });
+        });
+
+        // Load active page from localStorage or default to dashboard
+        const cachedPage = localStorage.getItem('adsu_active_page') || 'page-dashboard';
+        this.navigateTo(cachedPage);
+    }
+
+    navigateTo(pageId) {
+        // Exit fullscreen classroom if navigating away from lessons
+        if (pageId !== 'page-aulas' && window.lessonViewer) {
+            window.lessonViewer.exitFullscreen();
+        }
+
+        // Save current exercise draft before navigating away
+        if (pageId !== 'page-exercicios' && window.exerciseManager) {
+            window.exerciseManager.saveCurrentDraft();
+        }
+
+        // Deactivate all nav items and pages
+        this.navItems.forEach(item => item.classList.remove('active'));
+        this.pageViews.forEach(view => view.classList.remove('active'));
+
+        // Activate target page
+        const targetPage = document.getElementById(pageId);
+        if (targetPage) {
+            targetPage.classList.add('active');
+            
+            // Highlight matching nav item
+            const navItem = document.querySelector(`.nav-item[data-target="${pageId}"]`);
+            if (navItem) {
+                navItem.classList.add('active');
+            }
+
+            // Cache current state
+            localStorage.setItem('adsu_active_page', pageId);
+
+            // Execute page-specific initialization if available
+            if (pageId === 'page-dashboard' && window.adsuApp) {
+                window.adsuApp.loadDashboardStats();
+            }
+            if (pageId === 'page-revisoes' && window.revisionManager) {
+                window.revisionManager.loadPendingReviews();
+            }
+            if (pageId === 'page-projetos' && window.projectManager) {
+                window.projectManager.loadActiveProject();
+            }
+        }
+    }
+}
+
+class LessonViewer {
+    constructor(app) {
+        this.app = app;
+        this.topicInput = document.getElementById('lesson-topic-input');
+        this.generateBtn = document.getElementById('btn-generate-lesson');
+        this.topicsList = document.getElementById('lesson-topics-list');
+        this.emptyState = document.getElementById('lesson-empty-state');
+        this.activeContainer = document.getElementById('lesson-active-container');
+        this.titleText = document.getElementById('lesson-title-text');
+        this.modelBadge = document.getElementById('lesson-model-badge');
+        this.progressBar = document.getElementById('lesson-progress-bar');
+        this.progressFill = this.progressBar ? this.progressBar.querySelector('.progress-fill') : null;
+        this.streamOutput = document.getElementById('lesson-stream-output');
+        this.actionBar = document.getElementById('lesson-action-bar');
+        
+        this.currentTopic = '';
+        this.generatedContent = '';
+        this.extractedExercises = [];
+
+        this.init();
+    }
+
+    init() {
+        if (this.generateBtn) {
+            this.generateBtn.addEventListener('click', () => {
+                const topic = this.topicInput.value.trim();
+                if (topic) this.generateLesson(topic);
+            });
+        }
+        
+        // Listen to Escape key to exit fullscreen
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && this.activeContainer && this.activeContainer.classList.contains('fullscreen')) {
+                this.toggleFullscreen();
+            }
+        });
+
+        this.loadSuggestedTopics();
+    }
+
+    async loadSuggestedTopics() {
+        if (!this.topicsList) return;
+        try {
+            const response = await fetch(`${this.app.baseUrl}/api/lesson/topics`);
+            if (!response.ok) throw new Error('Falha ao obter tópicos');
+            const data = await response.json();
+            
+            this.topicsList.innerHTML = '';
+            
+            // Render suggested topics by semester
+            for (const sem in data.topics) {
+                const group = document.createElement('div');
+                group.className = 'topic-semester-group';
+                
+                const label = document.createElement('span');
+                group.appendChild(label);
+                
+                data.topics[sem].forEach(t => {
+                    const item = document.createElement('div');
+                    item.className = 'lesson-topic-item';
+                    item.innerHTML = `<span class="topic-icon">${t.icon}</span> ${t.topic}`;
+                    item.addEventListener('click', () => {
+                        if (this.topicInput) {
+                            this.topicInput.value = t.topic;
+                            this.generateLesson(t.topic, parseInt(sem), t.module);
+                        }
+                    });
+                    group.appendChild(item);
+                });
+                
+                this.topicsList.appendChild(group);
+            }
+        } catch (error) {
+            console.error('Erro ao carregar tópicos sugeridos:', error);
+            this.topicsList.innerHTML = '<p style="font-size:12px;color:var(--color-danger);text-align:center;">Erro ao carregar tópicos.</p>';
+        }
+    }
+
+    async generateLesson(topic, semester = 1, module = 1) {
+        if (!this.activeContainer || !this.emptyState) return;
+
+        this.currentTopic = topic;
+        this.generatedContent = '';
+        this.extractedExercises = [];
+        
+        // Show loading / active view
+        this.emptyState.style.display = 'none';
+        this.activeContainer.style.display = 'flex';
+        this.titleText.innerText = `Gerando: ${topic}`;
+        this.streamOutput.innerHTML = '<div style="color:var(--text-muted)">Iniciando conexão com o Mentor...</div>';
+        if (this.progressFill) {
+            this.progressFill.style.width = '10%';
+            this.progressBar.classList.add('animating');
+        }
+        if (this.actionBar) this.actionBar.style.display = 'none';
+        if (this.generateBtn) this.generateBtn.disabled = true;
+
+        // Auto detect model badge
+        const isCode = this.app.detectCodeContext(topic);
+        this.updateModelBadge(isCode ? 'coder' : 'mentor');
+
+        try {
+            const selectedModel = localStorage.getItem('adsu_selected_mentor_model');
+            const payload = { topic, semester, module };
+            if (selectedModel) payload.model = selectedModel;
+
+            const response = await fetch(`${this.app.baseUrl}/api/lesson/generate`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) throw new Error('Erro ao solicitar geração de aula');
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder('utf-8');
+            
+            this.streamOutput.innerHTML = '';
+            let accumulated = '';
+            
+            if (this.progressFill) this.progressFill.style.width = '30%';
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                const chunk = decoder.decode(value);
+                const lines = chunk.split('\n');
+
+                for (const line of lines) {
+                    if (line.startsWith('data: ')) {
+                        const token = line.slice(6);
+                        if (token.trim() === '[DONE]') break;
+                        
+                        // Handle newlines
+                        accumulated += token.replace(/\\n/g, '\n');
+                        this.generatedContent = accumulated;
+                        this.streamOutput.innerHTML = marked.parse(accumulated);
+                        
+                        // Progressive highlight
+                        this.streamOutput.querySelectorAll('pre code').forEach((block) => {
+                            hljs.highlightElement(block);
+                        });
+
+                        // Keep scroll near bottom during generation
+                        const panel = this.streamOutput.parentElement;
+                        panel.scrollTop = panel.scrollHeight;
+                    }
+                }
+            }
+
+            // Success finalization
+            if (this.progressFill) this.progressFill.style.width = '100%';
+            this.progressBar.classList.remove('animating');
+            if (this.actionBar) this.actionBar.style.display = 'flex';
+            this.titleText.innerText = topic;
+            
+            // Store generated sections for later indexing on completion
+            this.currentSemester = semester;
+            this.lessonSections = this.parseLessonSections(accumulated);
+            
+            // Show complete button
+            const completeBtn = document.getElementById('btn-complete-lesson');
+            if (completeBtn) completeBtn.style.display = 'inline-flex';
+            
+            // Set context for Mentor Chat
+            this.app.setLessonContext(topic, accumulated);
+            
+            // Extract exercises from the generated text
+            this.extractExercisesFromContent(accumulated);
+
+        } catch (error) {
+            console.error('Erro na geração da aula:', error);
+            this.streamOutput.innerHTML = `<p style="color:var(--color-danger)">Erro na geração da aula. Verifique se o Ollama está ativo. Detalhes: ${error.message}</p>`;
+            this.progressBar.classList.remove('animating');
+            if (this.progressFill) this.progressFill.style.width = '0%';
+        } finally {
+            if (this.generateBtn) this.generateBtn.disabled = false;
+        }
+    }
+
+    updateModelBadge(modelType) {
+        if (!this.modelBadge) return;
+        if (modelType === 'coder') {
+            this.modelBadge.className = 'lesson-model-badge coder';
+            this.modelBadge.innerText = '⚡ Especialista';
+        } else {
+            this.modelBadge.className = 'lesson-model-badge mentor';
+            this.modelBadge.innerText = '🧠 Mentor';
+        }
+    }
+
+    extractExercisesFromContent(content) {
+        // Agora usamos o parser robusto para obter as seções
+        const parsedSections = this.parseLessonSections(content);
+        
+        let guidedStatement = parsedSections["🧪 Exercício Guiado"] || '';
+        let independentStatement = parsedSections["🏆 Exercício Independente"] || '';
+
+        const exercises = [];
+        
+        if (guidedStatement) {
+            exercises.push({
+                id: 'guided-1',
+                type: 'guided',
+                topic: this.currentTopic,
+                statement: guidedStatement,
+                expected_concept: "Compreensão prática e execução dos passos do exercício guiado de " + this.currentTopic
+            });
+        }
+        
+        if (independentStatement) {
+            exercises.push({
+                id: 'independent-1',
+                type: 'independent',
+                topic: this.currentTopic,
+                statement: independentStatement,
+                expected_concept: "Resolução autônoma do desafio de " + this.currentTopic
+            });
+        }
+
+        this.extractedExercises = exercises;
+    }
+
+    practiceExercises() {
+        this.exitFullscreen();
+        if (this.extractedExercises.length > 0) {
+            window.exerciseManager.loadLessonExercises(this.extractedExercises);
+        } else {
+            // Fallback load default demo exercises
+            window.exerciseManager.loadDemoExercises();
+        }
+        window.appRouter.navigateTo('page-exercicios');
+    }
+
+    parseLessonSections(content) {
+        const sections = {};
+        const headers = [
+            "🎯 Objetivo da Aula",
+            "💡 Conceito Intuitivo",
+            "📚 Explicação Técnica",
+            "💻 Código Comentado",
+            "📤 Output Esperado",
+            "🧪 Exercício Guiado",
+            "🏆 Exercício Independente",
+            "🔄 Revisão Rápida",
+            "➡️ Próximo Passo"
+        ];
+        
+        // Encontra os índices de início de cada cabeçalho oficial no texto
+        const matches = [];
+        headers.forEach(h => {
+            const pattern = `## ${h}`;
+            const idx = content.indexOf(pattern);
+            if (idx !== -1) {
+                matches.push({ header: h, index: idx });
+            }
+        });
+        
+        // Ordena os cabeçalhos encontrados pela ordem em que aparecem no texto
+        matches.sort((a, b) => a.index - b.index);
+        
+        // Extrai o conteúdo entre os cabeçalhos oficiais
+        for (let i = 0; i < matches.length; i++) {
+            const current = matches[i];
+            const startIdx = current.index + `## ${current.header}`.length;
+            const endIdx = (i + 1 < matches.length) ? matches[i+1].index : content.length;
+            
+            sections[current.header] = content.substring(startIdx, endIdx).trim();
+        }
+        return sections;
+    }
+
+    async completeLesson() {
+        if (!this.currentTopic) return;
+        
+        const topicId = this.currentTopic.toLowerCase()
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+        
+        const completeBtn = document.getElementById('btn-complete-lesson');
+        if (completeBtn) {
+            completeBtn.disabled = true;
+            completeBtn.innerHTML = '⏳ Salvando...';
+        }
+
+        try {
+            const response = await fetch(`${this.app.baseUrl}/api/lesson/complete`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    topic_id: topicId,
+                    score: 100,
+                    semester: this.currentSemester || 1,
+                    lesson_sections: this.lessonSections || null
+                })
+            });
+
+            if (!response.ok) throw new Error('Falha ao salvar conclusão');
+            const data = await response.json();
+
+            if (completeBtn) {
+                completeBtn.innerHTML = '✅ Concluída!';
+                completeBtn.classList.add('completed');
+            }
+
+            // Refresh dashboard with new data
+            if (window.adsuApp) {
+                window.adsuApp.loadDashboardStats();
+            }
+
+            // Show streak celebration
+            if (data.streak > 0) {
+                this.showStreakToast(data.streak);
+            }
+        } catch (error) {
+            console.error('Erro ao concluir aula:', error);
+            if (completeBtn) {
+                completeBtn.disabled = false;
+                completeBtn.innerHTML = '✅ Concluir Aula';
+            }
+        }
+    }
+
+    showStreakToast(streak) {
+        const toast = document.createElement('div');
+        toast.className = 'streak-toast';
+        toast.innerHTML = `🔥 Streak: ${streak} dia${streak > 1 ? 's' : ''} seguido${streak > 1 ? 's' : ''}!`;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.classList.add('visible'), 50);
+        setTimeout(() => {
+            toast.classList.remove('visible');
+            setTimeout(() => toast.remove(), 400);
+        }, 3000);
+    }
+
+    resetLesson() {
+        this.exitFullscreen();
+        if (this.emptyState) this.emptyState.style.display = 'flex';
+        const completeBtn = document.getElementById('btn-complete-lesson');
+        if (completeBtn) {
+            completeBtn.style.display = 'none';
+            completeBtn.disabled = false;
+            completeBtn.innerHTML = '✅ Concluir Aula';
+            completeBtn.classList.remove('completed');
+        }
+        if (this.activeContainer) this.activeContainer.style.display = 'none';
+        if (this.topicInput) this.topicInput.value = '';
+    }
+
+    toggleFullscreen() {
+        if (!this.activeContainer) return;
+        
+        const isFullscreen = this.activeContainer.classList.toggle('fullscreen');
+        const fsBtn = document.getElementById('btn-lesson-fullscreen');
+        
+        if (isFullscreen) {
+            if (fsBtn) {
+                fsBtn.innerHTML = '✕';
+                fsBtn.title = 'Sair da Tela Cheia';
+            }
+            document.body.style.overflow = 'hidden';
+            
+            // Adjust scroll of the stream panel in fullscreen mode to bottom
+            const panel = this.streamOutput.parentElement;
+            if (panel) {
+                panel.scrollTop = panel.scrollHeight;
+            }
+        } else {
+            if (fsBtn) {
+                fsBtn.innerHTML = '⛶';
+                fsBtn.title = 'Maximizar / Tela Cheia';
+            }
+            document.body.style.overflow = '';
+        }
+    }
+
+    exitFullscreen() {
+        if (this.activeContainer && this.activeContainer.classList.contains('fullscreen')) {
+            this.activeContainer.classList.remove('fullscreen');
+            const fsBtn = document.getElementById('btn-lesson-fullscreen');
+            if (fsBtn) {
+                fsBtn.innerHTML = '⛶';
+                fsBtn.title = 'Maximizar / Tela Cheia';
+            }
+            document.body.style.overflow = '';
+        }
+    }
+}
+
+class ExerciseManager {
+    constructor(app) {
+        this.app = app;
+        this.emptyState = document.getElementById('exercise-empty-state');
+        this.activePanel = document.getElementById('exercise-active-panel');
+        this.navList = document.getElementById('exercise-nav-list');
+        this.difficultyBadge = document.getElementById('exercise-difficulty-badge');
+        this.topicLabel = document.getElementById('exercise-topic-label');
+        this.progressDots = document.getElementById('exercise-progress-dots');
+        this.statementContent = document.getElementById('exercise-statement-content');
+        this.answerInput = document.getElementById('exercise-answer-input');
+        this.feedbackArea = document.getElementById('exercise-feedback-area');
+        this.feedbackIcon = document.getElementById('feedback-icon');
+        this.feedbackTitle = document.getElementById('feedback-title');
+        this.feedbackExplanation = document.getElementById('feedback-explanation');
+        this.nextBtn = document.getElementById('btn-next-exercise');
+        this.checkBtn = document.getElementById('btn-check-answer');
+        this.hintBtn = document.getElementById('btn-get-hint');
+        this.solutionBtn = document.getElementById('btn-view-solution');
+
+        this.exercises = [];
+        this.currentIndex = 0;
+        this.attempts = 0;
+        this.hintsCount = 0;
+        this.completedIds = new Set();
+        this.answerDrafts = {};   // { exerciseId: { value, mode } }
+        
+        this.init();
+    }
+
+    init() {
+        this.loadDemoExercises();
+        if (this.answerInput) {
+            this.answerInput.addEventListener('input', () => this.autoGrowAnswerInput());
+        }
+    }
+
+    autoGrowAnswerInput() {
+        if (!this.answerInput) return;
+        this.answerInput.style.height = 'auto';
+        this.answerInput.style.height = this.answerInput.scrollHeight + 'px';
+    }
+
+    loadDemoExercises() {
+        this.exercises = [
+            {
+                id: 'demo-1',
+                type: 'guided',
+                topic: 'Variáveis em Python',
+                statement: 'Crie uma variável chamada `idade` contendo o valor `25` e uma variável `nome` com o valor `"Ana"`. Mostre a soma de suas representações em formato string.',
+                expected_concept: 'Declaração correta de variáveis numéricas e de string em Python.'
+            },
+            {
+                id: 'demo-2',
+                type: 'independent',
+                topic: 'Listas e Loops',
+                statement: 'Escreva um loop `for` que itera sobre a lista `numeros = [1, 2, 3, 4, 5]` e imprime apenas os números ímpares multiplicados por 10.',
+                expected_concept: 'Uso de loops, condicionais e operações aritméticas em listas Python.'
+            }
+        ];
+        this.renderNavList();
+    }
+
+    loadLessonExercises(exercises) {
+        // Only clear drafts if this is a genuinely different set of exercises
+        const incomingIds = exercises.map(e => e.id).join(',');
+        const currentIds = this.exercises.map(e => e.id).join(',');
+        if (incomingIds !== currentIds) {
+            this.answerDrafts = {};
+            this.completedIds.clear();
+        }
+        this.exercises = exercises;
+        this.currentIndex = 0;
+        this.renderNavList();
+        this.selectExercise(0);
+    }
+
+    renderNavList() {
+        if (!this.navList) return;
+        this.navList.innerHTML = '';
+        this.exercises.forEach((ex, idx) => {
+            const item = document.createElement('div');
+            item.className = `exercise-nav-item ${idx === this.currentIndex ? 'active' : ''} ${this.completedIds.has(ex.id) ? 'done' : ''}`;
+            
+            const icon = ex.type === 'guided' ? '🧪' : '🏆';
+            const badgeClass = ex.type === 'guided' ? 'badge-guided' : 'badge-independent';
+            const badgeText = ex.type === 'guided' ? 'Guiado' : 'Desafio';
+
+            item.innerHTML = `
+                <div class="ex-nav-icon">${icon}</div>
+                <div class="ex-nav-info">
+                    <div class="ex-nav-title">${ex.topic}</div>
+                    <span class="ex-nav-badge ${badgeClass}">${badgeText}</span>
+                </div>
+            `;
+            
+            item.addEventListener('click', () => this.selectExercise(idx));
+            this.navList.appendChild(item);
+        });
+    }
+
+    selectExercise(index) {
+        // Save the current draft before switching
+        const prevEx = this.exercises[this.currentIndex];
+        if (prevEx && this.answerInput && index !== this.currentIndex) {
+            const mode = this.answerInput.classList.contains('code-mode') ? 'code' : 'text';
+            this.answerDrafts[prevEx.id] = { value: this.answerInput.value, mode };
+        }
+
+        this.currentIndex = index;
+        const ex = this.exercises[index];
+        if (!ex) return;
+
+        this.attempts = 0;
+        this.hintsCount = 0;
+
+        if (this.emptyState) this.emptyState.style.display = 'none';
+        if (this.activePanel) this.activePanel.style.display = 'flex';
+
+        // Update Nav Item styles
+        const items = this.navList ? this.navList.querySelectorAll('.exercise-nav-item') : [];
+        items.forEach((item, idx) => {
+            item.classList.remove('active');
+            if (idx === index) item.classList.add('active');
+        });
+
+        // Set exercise info
+        if (this.topicLabel) this.topicLabel.innerText = ex.topic;
+        if (this.difficultyBadge) {
+            this.difficultyBadge.innerText = ex.type === 'guided' ? 'Exercício Guiado' : 'Exercício Independente';
+            this.difficultyBadge.className = `exercise-difficulty-badge ${ex.type}`;
+        }
+
+        // Render statement Markdown
+        if (this.statementContent) {
+            this.statementContent.innerHTML = marked.parse(ex.statement);
+        }
+
+        // Restore saved draft OR clear input for new exercise
+        const draft = this.answerDrafts[ex.id];
+        if (this.answerInput) {
+            this.answerInput.value = draft ? draft.value : '';
+            this.answerInput.style.height = '';
+            // Trigger auto-grow in case draft has multiple lines
+            setTimeout(() => this.autoGrowAnswerInput(), 0);
+        }
+
+        if (this.feedbackArea) this.feedbackArea.classList.remove('visible');
+        if (this.nextBtn) this.nextBtn.style.display = 'none';
+        if (this.solutionBtn) this.solutionBtn.classList.remove('visible');
+
+        // Detect correct mode: respect saved draft mode, fallback to auto-detect
+        const autoMode = this.app.detectCodeContext(ex.statement) || this.app.detectCodeContext(ex.topic) ? 'code' : 'text';
+        this.setAnswerMode(draft ? draft.mode : autoMode);
+
+        this.renderProgressDots();
+    }
+
+    setAnswerMode(mode) {
+        const textBtn = document.getElementById('btn-toggle-text');
+        const codeBtn = document.getElementById('btn-toggle-code');
+        
+        if (mode === 'code') {
+            if (codeBtn) codeBtn.classList.add('active');
+            if (textBtn) textBtn.classList.remove('active');
+            if (this.answerInput) {
+                this.answerInput.classList.add('code-mode');
+                this.answerInput.placeholder = '# Digite seu código Python aqui...\n';
+            }
+        } else {
+            if (textBtn) textBtn.classList.add('active');
+            if (codeBtn) codeBtn.classList.remove('active');
+            if (this.answerInput) {
+                this.answerInput.classList.remove('code-mode');
+                this.answerInput.placeholder = 'Escreva sua resposta e explicação aqui...';
+            }
+        }
+        this.autoGrowAnswerInput();
+    }
+
+    saveCurrentDraft() {
+        const ex = this.exercises[this.currentIndex];
+        if (!ex || !this.answerInput) return;
+        const mode = this.answerInput.classList.contains('code-mode') ? 'code' : 'text';
+        this.answerDrafts[ex.id] = { value: this.answerInput.value, mode };
+    }
+
+    renderProgressDots() {
+        if (!this.progressDots) return;
+        this.progressDots.innerHTML = '';
+        this.exercises.forEach((ex, idx) => {
+            const dot = document.createElement('div');
+            dot.className = `ex-dot ${idx === this.currentIndex ? 'active' : ''} ${this.completedIds.has(ex.id) ? 'done' : ''}`;
+            this.progressDots.appendChild(dot);
+        });
+    }
+
+    async checkAnswer() {
+        const answer = this.answerInput.value.trim();
+        if (!answer) return;
+
+        const ex = this.exercises[this.currentIndex];
+        
+        if (this.checkBtn) {
+            this.checkBtn.disabled = true;
+            this.checkBtn.innerHTML = '<span class="spinner-inline"></span> Validando...';
+        }
+        if (this.feedbackArea) this.feedbackArea.classList.remove('visible');
+
+        try {
+            const selectedModel = localStorage.getItem('adsu_selected_mentor_model');
+            const payload = {
+                exercise: ex.statement,
+                student_answer: answer,
+                expected_concept: ex.expected_concept
+            };
+            if (selectedModel) payload.model = selectedModel;
+
+            const response = await fetch(`${this.app.baseUrl}/api/exercise/validate`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) throw new Error('Falha ao validar resposta');
+            const result = await response.json();
+
+            // Render feedback area
+            this.feedbackArea.className = 'exercise-feedback-area visible';
+            if (result.correct) {
+                this.feedbackArea.classList.add('feedback-correct');
+                this.feedbackIcon.innerText = '✅';
+                this.feedbackTitle.innerText = result.feedback || 'Excelente!';
+                this.feedbackExplanation.innerHTML = marked.parse(result.explanation || 'Sua resposta está correta!');
+                
+                this.completedIds.add(ex.id);
+                this.renderNavList();
+                this.renderProgressDots();
+                
+                if (this.currentIndex < this.exercises.length - 1) {
+                    if (this.nextBtn) this.nextBtn.style.display = 'inline-flex';
+                }
+            } else {
+                this.attempts++;
+                this.feedbackArea.classList.add('feedback-incorrect');
+                this.feedbackIcon.innerText = '❌';
+                this.feedbackTitle.innerText = result.feedback || 'Tente novamente';
+                this.feedbackExplanation.innerHTML = marked.parse(result.explanation || 'Alguma coisa não está certa. Peça uma dica!');
+                
+                if (this.attempts >= 3 && this.solutionBtn) {
+                    this.solutionBtn.classList.add('visible');
+                }
+            }
+
+        } catch (error) {
+            console.error('Erro na validação do exercício:', error);
+            this.feedbackArea.className = 'exercise-feedback-area visible feedback-incorrect';
+            this.feedbackIcon.innerText = '⚠️';
+            this.feedbackTitle.innerText = 'Erro na validação';
+            this.feedbackExplanation.innerText = 'Ocorreu um erro ao conectar ao avaliador. Certifique-se de que o Ollama está rodando.';
+        } finally {
+            if (this.checkBtn) {
+                this.checkBtn.disabled = false;
+                this.checkBtn.innerText = '✓ Verificar Resposta';
+            }
+        }
+    }
+
+    async getHint() {
+        const ex = this.exercises[this.currentIndex];
+        const answer = this.answerInput.value.trim();
+
+        if (this.hintBtn) {
+            this.hintBtn.disabled = true;
+            this.hintBtn.innerText = '💡 Carregando...';
+        }
+
+        try {
+            const selectedModel = localStorage.getItem('adsu_selected_mentor_model');
+            const payload = {
+                exercise: ex.statement,
+                student_answer: answer || null
+            };
+            if (selectedModel) payload.model = selectedModel;
+
+            const response = await fetch(`${this.app.baseUrl}/api/exercise/hint`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) throw new Error('Falha ao obter dica');
+            const result = await response.json();
+
+            this.feedbackArea.className = 'exercise-feedback-area visible feedback-hint';
+            this.feedbackIcon.innerText = '💡';
+            this.feedbackTitle.innerText = 'Dica Pedagógica';
+            this.feedbackExplanation.innerHTML = `<p>${result.hint}</p>`;
+
+        } catch (error) {
+            console.error('Erro ao buscar dica:', error);
+        } finally {
+            if (this.hintBtn) {
+                this.hintBtn.disabled = false;
+                this.hintBtn.innerText = '💡 Pedir Dica';
+            }
+        }
+    }
+
+    showSolution() {
+        const ex = this.exercises[this.currentIndex];
+        this.feedbackArea.className = 'exercise-feedback-area visible feedback-hint';
+        this.feedbackIcon.innerText = '🔓 Solução';
+        this.feedbackTitle.innerText = 'Raciocínio de Resolução';
+        this.feedbackExplanation.innerHTML = `
+            <p><strong>Conceito Chave esperado:</strong> ${ex.expected_concept}</p>
+            <p>Tente formular uma resposta que contenha esses conceitos principais. Se for código, certifique-se de definir as variáveis corretamente.</p>
+        `;
+    }
+
+    nextExercise() {
+        if (this.currentIndex < this.exercises.length - 1) {
+            this.selectExercise(this.currentIndex + 1);
+        }
+    }
+}
+
+class AdsuApp {
+    constructor() {
+        this.baseUrl = window.location.origin;
+        this.conversationHistory = [];
+        this.currentLessonTopic = '';
+        this.currentLessonContext = '';
+        
+        this.init();
+    }
+
+    init() {
+        this.setupHealthMonitor();
+        this.setupMentorChat();
+        this.loadDashboardStats();
+    }
+
+    detectCodeContext(text) {
+        if (!text) return false;
+        const lower = text.toLowerCase();
+        const codeKeywords = [
+            'def ', 'import ', 'pd.', 'np.', 'plt.', 'sns.', 'sklearn', 'list', 'dict',
+            'código', 'python', 'dataframe', 'array', 'loop', 'classe', 'erro', 'bug'
+        ];
+        return codeKeywords.some(kw => lower.includes(kw));
+    }
+
+    setLessonContext(topic, textContent) {
+        this.currentLessonTopic = topic;
+        this.currentLessonContext = textContent;
+        
+        // Show panel in Chat Console
+        const panel = document.getElementById('mentor-lesson-context-panel');
+        const label = document.getElementById('mentor-lesson-context-label');
+        if (panel && label) {
+            panel.classList.add('visible');
+            label.innerText = `Contexto ativo: ${topic}`;
+        }
+
+        // Suggest starting topic in Dashboard Recommended widget
+        const dbTitle = document.getElementById('dashboard-next-lesson-title');
+        const dbSub = document.getElementById('dashboard-next-lesson-module');
+        if (dbTitle && dbSub) {
+            dbTitle.innerText = topic;
+            dbSub.innerText = "Estudo ativo com Mentor IA";
+        }
+    }
+
+    clearLessonContext() {
+        this.currentLessonTopic = '';
+        this.currentLessonContext = '';
+        const panel = document.getElementById('mentor-lesson-context-panel');
+        if (panel) panel.classList.remove('visible');
+    }
+
+    async setupHealthMonitor() {
+        const updateStatus = async () => {
+            const badge = document.getElementById('server-status-badge');
+            const statusText = badge ? badge.querySelector('.status-text') : null;
+            
+            try {
+                const response = await fetch(`${this.baseUrl}/health`);
+                if (!response.ok) throw new Error('Degraded');
+                
+                const data = await response.json();
+                if (data.status === 'ok') {
+                    if (badge) {
+                        badge.className = 'server-status online';
+                        if (statusText) statusText.innerText = 'Servidor Online';
+                    }
+                    
+                    // Update stats counts dynamically in DOM if elements exist
+                    const lessonsVal = document.getElementById('db-lessons-val');
+                    const diffsVal = document.getElementById('db-difficulties-val');
+                    const reviewsVal = document.getElementById('db-reviews-val');
+                    
+                    const lessonsCount = data.student?.lessons_completed ?? 0;
+                    const difficultiesCount = data.collections?.difficulties?.count ?? 0;
+                    const reviewsCount = data.student?.reviews_pending ?? 0;
+
+                    if (lessonsVal) lessonsVal.innerText = lessonsCount;
+                    if (diffsVal) diffsVal.innerText = difficultiesCount;
+                    if (reviewsVal) reviewsVal.innerText = reviewsCount;
+
+                    // Update Dashboard primary widgets
+                    const widgetLessons = document.getElementById('dashboard-lessons-count');
+                    const widgetReviews = document.getElementById('dashboard-reviews-count');
+                    
+                    if (widgetLessons) widgetLessons.innerText = lessonsCount;
+                    if (widgetReviews) widgetReviews.innerText = reviewsCount;
+
+                    // Dynamically calculate progress ring
+                    const totalLessonsInSemester = 6;
+                    const progressPercent = Math.min(100, Math.round((lessonsCount / totalLessonsInSemester) * 100));
+                    
+                    const percentSpan = document.getElementById('dashboard-progress-val');
+                    if (percentSpan) percentSpan.innerText = progressPercent;
+
+                    const ring = document.getElementById('dashboard-progress-ring');
+                    if (ring) {
+                        const radius = ring.r.baseVal.value;
+                        const circumference = 2 * Math.PI * radius;
+                        const offset = circumference - (progressPercent / 100) * circumference;
+                        ring.style.strokeDashoffset = offset;
+                    }
+
+                    // Update Roadmap page Semester 1 completion label
+                    const s1Progress = document.getElementById('s1-progress-label');
+                    if (s1Progress) s1Progress.innerText = `${progressPercent}% Concluído`;
+
+                } else {
+                    if (badge) {
+                        badge.className = 'server-status offline';
+                        if (statusText) statusText.innerText = 'Servidor Degradado';
+                    }
+                }
+            } catch (error) {
+                if (badge) {
+                    badge.className = 'server-status offline';
+                    if (statusText) statusText.innerText = 'Servidor Offline';
+                }
+            }
+        };
+
+        // Run instantly and then schedule every 10 seconds
+        updateStatus();
+        setInterval(updateStatus, 10000);
+    }
+
+    async loadDashboardStats() {
+        await this.loadOllamaModels();
+        await this.loadStudentProgress();
+        await this.loadSuggestNext();
+    }
+
+    async loadStudentProgress() {
+        try {
+            const response = await fetch(`${this.baseUrl}/api/student/progress`);
+            if (!response.ok) return;
+            const data = await response.json();
+
+            // Update dashboard widgets with real data
+            const progressVal = document.getElementById('dashboard-progress-val');
+            if (progressVal) progressVal.innerText = Math.round(data.percentage);
+
+            const ring = document.getElementById('dashboard-progress-ring');
+            if (ring) {
+                const radius = ring.r.baseVal.value;
+                const circumference = 2 * Math.PI * radius;
+                const offset = circumference - (data.percentage / 100) * circumference;
+                ring.style.strokeDashoffset = offset;
+            }
+
+            const lessonsCount = document.getElementById('dashboard-lessons-count');
+            if (lessonsCount) lessonsCount.innerText = data.completed_count;
+
+            const streakEl = document.getElementById('dashboard-streak-count');
+            if (streakEl) streakEl.innerText = data.streak;
+
+            // Update semester progress labels on roadmap page
+            for (const [sem, info] of Object.entries(data.by_semester || {})) {
+                const label = document.getElementById(`s${sem}-progress-label`);
+                if (label) label.innerText = `${Math.round(info.percentage)}% Concluído`;
+            }
+
+        } catch (error) {
+            console.error('Erro ao carregar progresso:', error);
+        }
+    }
+
+    async loadSuggestNext() {
+        try {
+            const response = await fetch(`${this.baseUrl}/api/student/suggest-next`);
+            if (!response.ok) return;
+            const data = await response.json();
+
+            const titleEl = document.getElementById('dashboard-next-lesson-title');
+            const subEl = document.getElementById('dashboard-next-lesson-module');
+
+            if (data.found && data.topic) {
+                if (titleEl) titleEl.innerText = data.topic.topic || data.topic.id || 'Próximo tópico';
+                if (subEl) subEl.innerText = `Semestre ${data.semester}`;
+            } else {
+                if (titleEl) titleEl.innerText = '🎉 Currículo Completo!';
+                if (subEl) subEl.innerText = data.message || 'Todos os tópicos concluídos';
+            }
+        } catch (error) {
+            console.error('Erro ao carregar sugestão:', error);
+        }
+    }
+
+    startRecommendedLesson() {
+        const titleEl = document.getElementById('dashboard-next-lesson-title');
+        const subEl = document.getElementById('dashboard-next-lesson-module');
+        if (!titleEl) return;
+        const topic = titleEl.innerText;
+        if (topic === '🎉 Currículo Completo!' || topic === 'Carregando...') {
+            window.appRouter.navigateTo('page-roadmap');
+            return;
+        }
+        
+        let semester = 1;
+        let module = 1;
+        if (subEl && subEl.innerText) {
+            const semMatch = subEl.innerText.match(/Semestre\s+(\d+)/i);
+            if (semMatch) {
+                semester = parseInt(semMatch[1]);
+            }
+        }
+
+        window.appRouter.navigateTo('page-aulas');
+        if (window.lessonsManager) {
+            const topicInput = document.getElementById('lesson-topic-input');
+            if (topicInput) {
+                topicInput.value = topic;
+            }
+            window.lessonsManager.generateLesson(topic, semester, module);
+        }
+    }
+
+    async showCompletedLessonsModal() {
+        const modal = document.getElementById('completed-lessons-modal');
+        const listEl = document.getElementById('completed-lessons-list');
+        if (!modal || !listEl) return;
+
+        listEl.innerHTML = '<p style="color:var(--text-muted);font-size:14px;text-align:center;padding:20px;">Carregando...</p>';
+        modal.style.display = 'flex';
+
+        try {
+            const progressRes = await fetch(`${this.baseUrl}/api/student/progress`);
+            if (!progressRes.ok) throw new Error('Falha ao carregar progresso');
+            const progressData = await progressRes.json();
+
+            const topicsRes = await fetch(`${this.baseUrl}/api/lesson/topics`);
+            if (!topicsRes.ok) throw new Error('Falha ao carregar tópicos');
+            const topicsData = await topicsRes.json();
+
+            const normalizeTopicId = (name) => {
+                return name.toLowerCase()
+                    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                    .replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+            };
+
+            const topicsMap = {};
+            for (const sem in topicsData.topics) {
+                topicsData.topics[sem].forEach(t => {
+                    const normId = normalizeTopicId(t.topic);
+                    topicsMap[normId] = {
+                        topic: t.topic,
+                        icon: t.icon || '📖',
+                        semester: parseInt(sem),
+                        module: t.module || 1
+                    };
+                });
+            }
+
+            const completed = progressData.completed_lessons || [];
+            if (completed.length === 0) {
+                listEl.innerHTML = '<p style="color:var(--text-muted);font-size:14px;text-align:center;padding:20px;">Nenhuma aula concluída ainda. Comece a estudar no Roadmap!</p>';
+                return;
+            }
+
+            listEl.innerHTML = '';
+            completed.forEach(item => {
+                const normId = item.topic_id;
+                const meta = topicsMap[normId] || {
+                    topic: item.topic_id.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
+                    icon: '📖',
+                    semester: 1,
+                    module: 1
+                };
+
+                const dateObj = new Date(item.completed_at);
+                const formattedDate = dateObj.toLocaleDateString('pt-BR', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+
+                const div = document.createElement('div');
+                div.className = 'completed-lesson-item';
+                div.innerHTML = `
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <span style="font-size: 24px;">${meta.icon}</span>
+                        <div>
+                            <h4 style="margin: 0; font-size: 14px; font-weight: 600; color: #ffffff;">${meta.topic}</h4>
+                            <p style="margin: 2px 0 0; font-size: 11px; color: var(--text-muted);">Semestre ${meta.semester} • Concluído em ${formattedDate}</p>
+                        </div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <span class="badge" style="background: rgba(0, 212, 255, 0.1); color: var(--color-primary); border: 1px solid rgba(0, 212, 255, 0.2); font-size: 11px; padding: 2px 6px; border-radius: 4px;">Score: ${item.score}</span>
+                        <span style="color: var(--text-muted); font-size: 12px;">➔</span>
+                    </div>
+                `;
+
+                div.addEventListener('click', () => {
+                    modal.style.display = 'none';
+                    window.appRouter.navigateTo('page-aulas');
+                    if (window.lessonsManager) {
+                        const topicInput = document.getElementById('lesson-topic-input');
+                        if (topicInput) {
+                            topicInput.value = meta.topic;
+                        }
+                        window.lessonsManager.generateLesson(meta.topic, meta.semester, meta.module);
+                    }
+                });
+
+                listEl.appendChild(div);
+            });
+
+        } catch (error) {
+            console.error('Erro ao listar aulas concluídas:', error);
+            listEl.innerHTML = '<p style="color:var(--color-danger);font-size:14px;text-align:center;padding:20px;">Erro ao carregar as aulas concluídas.</p>';
+        }
+    }
+
+    async searchNotes(query) {
+        const resultsContainer = document.getElementById('search-notes-results');
+        if (!resultsContainer) return;
+
+        resultsContainer.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">Buscando...</p>';
+
+        try {
+            const response = await fetch(`${this.baseUrl}/api/lesson/search-notes?q=${encodeURIComponent(query)}&n=5`);
+            if (!response.ok) throw new Error('Falha na busca');
+            const data = await response.json();
+
+            if (data.results.length === 0) {
+                resultsContainer.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">Nenhuma nota encontrada. Conclua mais aulas para indexar suas notas de estudo.</p>';
+                return;
+            }
+
+            resultsContainer.innerHTML = data.results.map(r => `
+                <div class="note-search-result">
+                    <div class="note-title">${r.metadata?.section_title || 'Nota de Aula'}</div>
+                    <div class="note-topic">${r.metadata?.topic_id || ''}</div>
+                    <div class="note-snippet">${r.text.substring(0, 200)}${r.text.length > 200 ? '...' : ''}</div>
+                </div>
+            `).join('');
+
+        } catch (error) {
+            console.error('Erro na busca de notas:', error);
+            resultsContainer.innerHTML = '<p style="color:var(--color-danger);font-size:13px;">Erro ao buscar notas.</p>';
+        }
+    }
+
+    async loadOllamaModels() {
+        const select = document.getElementById('mentor-model-select');
+        if (!select) return;
+
+        try {
+            const response = await fetch(`${this.baseUrl}/api/models`);
+            if (!response.ok) throw new Error('Failed to load models');
+
+            const data = await response.json();
+            select.innerHTML = '';
+            
+            const savedModel = localStorage.getItem('adsu_selected_mentor_model') || data.default_mentor;
+            if (savedModel) {
+                localStorage.setItem('adsu_selected_mentor_model', savedModel);
+            }
+            
+            data.models.forEach(model => {
+                const opt = document.createElement('option');
+                opt.value = model.name;
+                opt.innerText = model.label || model.name;
+                if (model.name === savedModel) {
+                    opt.selected = true;
+                }
+                select.appendChild(opt);
+            });
+
+            // Persist choice on change
+            select.addEventListener('change', () => {
+                localStorage.setItem('adsu_selected_mentor_model', select.value);
+            });
+        } catch (error) {
+            console.error('Erro ao buscar modelos:', error);
+            select.innerHTML = '<option value="qwen2.5-coder:latest">qwen2.5-coder:latest (Offline/Fallback)</option>';
+        }
+    }
+
+    setupMentorChat() {
+        const form = document.getElementById('chat-submit-form');
+        const input = document.getElementById('chat-input-text');
+        const historyContainer = document.getElementById('chat-history-container');
+        const modelSelect = document.getElementById('mentor-model-select');
+        const charCounter = document.getElementById('char-counter');
+        const activeModelBadge = document.getElementById('mentor-active-model-badge');
+
+        if (!form || !input || !historyContainer) return;
+
+        // Auto resize text area based on writing lines
+        input.addEventListener('input', () => {
+            input.style.height = '48px';
+            input.style.height = Math.min(150, input.scrollHeight) + 'px';
+            
+            // Character counter
+            const len = input.value.length;
+            if (charCounter) charCounter.innerText = `${len} / 2000`;
+
+            // Active model hint
+            const isCode = this.detectCodeContext(input.value);
+            this.updateMentorBadge(isCode ? 'coder' : 'mentor');
+        });
+
+        // Ctrl + Enter shortcut
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && e.ctrlKey) {
+                e.preventDefault();
+                form.requestSubmit();
+            }
+        });
+
+        // Submit form
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const message = input.value.trim();
+            if (!message) return;
+
+            // Reset inputs
+            input.value = '';
+            input.style.height = '48px';
+            if (charCounter) charCounter.innerText = '0 / 2000';
+
+            // Add Aluno bubble to chat
+            this.appendMessageBubble('user', 'Aluno', '👤', message);
+
+            // Add empty Mentor bubble (placeholder) with typing indicator
+            const isCode = this.detectCodeContext(message);
+            const avatar = isCode ? '⚡' : '🧠';
+            const author = isCode ? 'Especialista' : 'Mentor IA';
+            const mentorBubble = this.appendMessageBubble('mentor', author, avatar, '<div class="typing-indicator">Digitando...</div>');
+            const bubbleContent = mentorBubble.querySelector('.bubble-content');
+
+            // Save user history
+            this.conversationHistory.push({ role: 'user', content: message });
+            this.updateMsgCount();
+
+            try {
+                const selectedModel = localStorage.getItem('adsu_selected_mentor_model') || (modelSelect ? modelSelect.value : 'qwen3:8b');
+                
+                // Determine contextual route
+                const route = this.currentLessonContext ? '/api/lesson/chat' : '/api/chat';
+                
+                const response = await fetch(`${this.baseUrl}${route}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        message: message,
+                        model: selectedModel,
+                        history: this.conversationHistory.slice(-10), // Send last 10 turns
+                        lesson_context: this.currentLessonContext || null
+                    })
+                });
+
+                if (!response.ok) throw new Error('API communication error');
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder('utf-8');
+                let accumulated = '';
+                
+                bubbleContent.innerHTML = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    const chunk = decoder.decode(value);
+                    const lines = chunk.split('\n');
+
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            const token = line.slice(6);
+                            if (token.trim() === '[DONE]') break;
+
+                            accumulated += token.replace(/\\n/g, '\n');
+                            bubbleContent.innerHTML = marked.parse(accumulated);
+                            
+                            // Highlight
+                            bubbleContent.querySelectorAll('pre code').forEach((block) => {
+                                hljs.highlightElement(block);
+                            });
+
+                            historyContainer.scrollTop = historyContainer.scrollHeight;
+                        }
+                    }
+                }
+
+                // Save AI response
+                this.conversationHistory.push({ role: 'assistant', content: accumulated });
+                this.updateMsgCount();
+
+            } catch (error) {
+                console.error('Streaming Chat Error:', error);
+                bubbleContent.innerHTML = '<p style="color: var(--color-danger)">Erro ao obter resposta do Mentor. Certifique-se de que o Ollama está rodando localmente.</p>';
+            }
+        });
+    }
+
+    updateMentorBadge(modelType) {
+        const badge = document.getElementById('mentor-active-model-badge');
+        if (!badge) return;
+        if (modelType === 'coder') {
+            badge.className = 'mentor-active-model model-coder';
+            badge.innerText = '⚡ Especialista';
+        } else {
+            badge.className = 'mentor-active-model model-mentor';
+            badge.innerText = '🧠 Mentor IA';
+        }
+    }
+
+    quickAction(promptText) {
+        const input = document.getElementById('chat-input-text');
+        if (input) {
+            input.value = promptText;
+            input.focus();
+            input.dispatchEvent(new Event('input'));
+        }
+    }
+
+    newConversation() {
+        const historyContainer = document.getElementById('chat-history-container');
+        if (historyContainer) {
+            historyContainer.innerHTML = `
+                <div class="chat-bubble mentor-bubble">
+                    <div class="bubble-header">
+                        <span class="bubble-avatar">🧠</span>
+                        <span class="bubble-author">Mentor IA</span>
+                    </div>
+                    <div class="bubble-content">
+                        <p>Olá! Eu sou o seu Mentor IA de Ciência de Dados. Estou aqui para te guiar nas suas aulas, explicar conceitos complexos com analogias simples e te ajudar na implementação de código.</p>
+                        <p>Sobre o que você gostaria de aprender hoje?</p>
+                    </div>
+                </div>
+            `;
+            this.conversationHistory = [];
+            this.updateMsgCount();
+        }
+    }
+
+    updateMsgCount() {
+        const counter = document.getElementById('chat-msg-count');
+        if (counter) {
+            counter.innerText = `${this.conversationHistory.length} mensagens`;
+        }
+    }
+
+    appendMessageBubble(sender, author, avatar, htmlContent) {
+        const history = document.getElementById('chat-history-container');
+        if (!history) return null;
+
+        const bubble = document.createElement('div');
+        bubble.className = `chat-bubble ${sender}-bubble`;
+
+        const finalContent = sender === 'user' ? `<p>${this.escapeHtml(htmlContent)}</p>` : htmlContent;
+
+        bubble.innerHTML = `
+            <div class="bubble-header">
+                <span class="bubble-avatar">${avatar}</span>
+                <span class="bubble-author">${author}</span>
+            </div>
+            <div class="bubble-content">
+                ${finalContent}
+            </div>
+        `;
+
+        history.appendChild(bubble);
+        history.scrollTop = history.scrollHeight;
+
+        return bubble;
+    }
+
+    escapeHtml(text) {
+        return text
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+}
+
+class RevisionManager {
+    constructor(app) {
+        this.app = app;
+        this.cards = [];
+        this.currentIndex = 0;
+        this.isRevealed = false;
+        
+        // Elementos DOM
+        this.wrapper = document.getElementById('reviews-wrapper');
+        this.emptyState = document.getElementById('empty-state-revisions');
+        
+        // Elementos de Conteúdo (novo layout linear)
+        this.frontConcept = document.getElementById('card-front-concept');
+        this.frontQuestion = document.getElementById('card-front-question');
+        this.backAnswer = document.getElementById('card-back-answer');
+        this.answerArea = document.getElementById('review-card-answer-area');
+        this.revealZone = document.getElementById('review-card-reveal-zone');
+        
+        // Progresso
+        this.progressText = document.getElementById('review-progress-text');
+        this.progressBar = document.getElementById('review-progress-bar');
+        
+        this.init();
+    }
+
+    init() {
+        // Sem eventos de clique na face para evitar clicks fantasmas no scroll, usamos botões dedicados
+    }
+
+    async loadPendingReviews() {
+        try {
+            const response = await fetch(`${this.app.baseUrl}/api/reviews/pending`);
+            if (!response.ok) throw new Error('Erro ao buscar cards');
+            const data = await response.json();
+            
+            this.cards = data.cards || [];
+            this.currentIndex = 0;
+            this.resetCardState();
+            
+            this.renderCurrentCard();
+        } catch (error) {
+            console.error('Erro ao buscar revisões pendentes:', error);
+        }
+    }
+
+    resetCardState() {
+        this.isRevealed = false;
+        // Hide answer, show reveal button
+        if (this.answerArea) this.answerArea.style.display = 'none';
+        if (this.revealZone) this.revealZone.style.display = 'flex';
+    }
+
+    revealAnswer() {
+        if (!this.isRevealed) {
+            this.isRevealed = true;
+            // Hide reveal button, show answer area with animation
+            if (this.revealZone) this.revealZone.style.display = 'none';
+            if (this.answerArea) {
+                this.answerArea.style.display = 'block';
+                this.answerArea.classList.add('answer-reveal-anim');
+            }
+        }
+    }
+
+    renderCurrentCard() {
+        if (this.cards.length === 0) {
+            if (this.wrapper) this.wrapper.style.display = 'none';
+            if (this.emptyState) this.emptyState.style.display = 'flex';
+            return;
+        }
+        
+        if (this.wrapper) this.wrapper.style.display = 'flex';
+        if (this.emptyState) this.emptyState.style.display = 'none';
+        
+        const card = this.cards[this.currentIndex];
+        
+        // Atualiza textos
+        if (this.frontConcept) this.frontConcept.innerText = card.concept || 'Revisão';
+        if (this.frontQuestion) this.frontQuestion.innerText = card.question;
+        
+        // Renderiza Markdown da resposta
+        if (this.backAnswer) {
+            this.backAnswer.innerHTML = typeof marked !== 'undefined' ? marked.parse(card.answer) : card.answer;
+            // Highlight code blocks
+            this.backAnswer.querySelectorAll('pre code').forEach((block) => {
+                if (typeof hljs !== 'undefined') hljs.highlightElement(block);
+            });
+        }
+        
+        // Atualiza progresso visual
+        const total = this.cards.length;
+        const currentNum = this.currentIndex + 1;
+        if (this.progressText) {
+            this.progressText.innerText = `Card ${currentNum} de ${total} pendentes hoje`;
+        }
+        if (this.progressBar) {
+            const percent = Math.round((currentNum / total) * 100);
+            this.progressBar.style.width = `${percent}%`;
+        }
+    }
+
+    async submitRating(rating) {
+        if (this.currentIndex >= this.cards.length) return;
+        const card = this.cards[this.currentIndex];
+        
+        try {
+            const response = await fetch(`${this.app.baseUrl}/api/reviews/submit`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    card_id: card.card_id,
+                    rating: rating
+                })
+            });
+            
+            if (!response.ok) throw new Error('Erro ao enviar feedback');
+            
+            // Toasts elegantes com base no esforço
+            if (rating === 1) {
+                this.showToast('🔴 Card reagendado para revisão imediata.');
+            } else if (rating === 4) {
+                this.showToast('🔵 Memorizado com facilidade! Intervalo estendido.');
+            } else {
+                this.showToast('🟢 Retenção atualizada com sucesso.');
+            }
+            
+            // Avança para o próximo card com transição suave
+            this.currentIndex++;
+            
+            // Reseta a UI para a fase de pergunta antes de atualizar o conteúdo
+            this.resetCardState();
+            
+            setTimeout(() => {
+                this.renderCurrentCard();
+            }, 200);
+            
+            // Recarrega estatísticas do dashboard
+            this.app.loadDashboardStats();
+            
+        } catch (error) {
+            console.error('Erro ao submeter nota FSRS:', error);
+            this.showToast('❌ Erro de comunicação com o servidor.');
+        }
+    }
+
+    showToast(message) {
+        let container = document.getElementById('toast-container');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'toast-container';
+            container.style.position = 'fixed';
+            container.style.bottom = '20px';
+            container.style.right = '20px';
+            container.style.zIndex = '9999';
+            container.style.display = 'flex';
+            container.style.flexDirection = 'column';
+            container.style.gap = '10px';
+            document.body.appendChild(container);
+        }
+        
+        const toast = document.createElement('div');
+        toast.className = 'streak-toast active';
+        toast.style.position = 'relative';
+        toast.style.bottom = '0';
+        toast.style.right = '0';
+        toast.innerHTML = `<span class="toast-emoji">🔄</span> <span class="toast-text">${message}</span>`;
+        
+        container.appendChild(toast);
+        
+        setTimeout(() => {
+            toast.classList.remove('active');
+            setTimeout(() => toast.remove(), 400);
+        }, 3000);
+    }
+}
+
+// Initialize Router & Application state on DOM Load
+// =============================================================
+// SidebarManager — handles expand/collapse of the sidebar
+// =============================================================
+class SidebarManager {
+    constructor() {
+        this.sidebar = document.getElementById('main-sidebar');
+        this.btn = document.getElementById('btn-sidebar-collapse');
+        this.collapsed = localStorage.getItem('adsu_sidebar_collapsed') === 'true';
+        if (this.collapsed) this._applyCollapsed();
+    }
+
+    toggle() {
+        this.collapsed = !this.collapsed;
+        localStorage.setItem('adsu_sidebar_collapsed', this.collapsed);
+        if (this.collapsed) {
+            this._applyCollapsed();
+        } else {
+            this._applyExpanded();
+        }
+    }
+
+    _applyCollapsed() {
+        if (this.sidebar) this.sidebar.classList.add('collapsed');
+        if (this.btn) this.btn.title = 'Expandir menu';
+    }
+
+    _applyExpanded() {
+        if (this.sidebar) this.sidebar.classList.remove('collapsed');
+        if (this.btn) this.btn.title = 'Recolher menu';
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    window.adsuApp = new AdsuApp();
+    window.lessonViewer = new LessonViewer(window.adsuApp);
+    window.exerciseManager = new ExerciseManager(window.adsuApp);
+    window.revisionManager = new RevisionManager(window.adsuApp);
+    window.projectManager = new ProjectManager(window.adsuApp);
+    window.sidebarManager = new SidebarManager();
+    window.appRouter = new AppRouter();
+
+    // Wire completed lessons widget click
+    const compWidget = document.getElementById('card-completed-lessons');
+    if (compWidget) {
+        compWidget.addEventListener('click', () => {
+            window.adsuApp.showCompletedLessonsModal();
+        });
+    }
+
+    // Wire pending reviews widget click
+    const revWidget = document.getElementById('card-pending-reviews');
+    if (revWidget) {
+        revWidget.addEventListener('click', () => {
+            window.appRouter.navigateTo('page-revisoes');
+        });
+    }
+
+    // Wire search notes button
+    const searchNotesBtn = document.getElementById('btn-search-notes');
+    const searchNotesInput = document.getElementById('search-notes-input');
+    if (searchNotesBtn && searchNotesInput) {
+        searchNotesBtn.addEventListener('click', () => {
+            const q = searchNotesInput.value.trim();
+            if (q) window.adsuApp.searchNotes(q);
+        });
+        searchNotesInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const q = searchNotesInput.value.trim();
+                if (q) window.adsuApp.searchNotes(q);
+            }
+        });
+    }
+
+    // Attach auto-pair to all code-editing textareas
+    autoPair.attach(document.getElementById('exercise-answer-input'));
+    autoPair.attach(document.getElementById('chat-input-text'));
+});
+
+
+class ProjectManager {
+    constructor(app) {
+        this.app = app;
+        this.activeTab = 'active'; // 'active' ou 'portfolio'
+        this.currentProject = null;
+        
+        // Elementos DOM
+        this.activeProjectSection = document.getElementById('active-project-section');
+        this.portfolioSection = document.getElementById('portfolio-section');
+        this.activeCard = document.getElementById('project-active-card');
+        this.emptyActive = document.getElementById('empty-state-active-project');
+        
+        this.titleEl = document.getElementById('active-project-title');
+        this.descEl = document.getElementById('active-project-desc');
+        this.topicEl = document.getElementById('active-project-topic');
+        this.objectivesEl = document.getElementById('active-project-objectives');
+        this.tipsEl = document.getElementById('active-project-tips');
+        this.datasetNameEl = document.getElementById('active-project-dataset-name');
+        this.datasetLinkEl = document.getElementById('active-project-dataset-link');
+        this.criteriaEl = document.getElementById('active-project-criteria');
+        
+        // Modal
+        this.modal = document.getElementById('submit-project-modal');
+        this.submitProjectId = document.getElementById('submit-project-id');
+        this.githubUrlInput = document.getElementById('submit-github-url');
+        this.studentNotesInput = document.getElementById('submit-student-notes');
+    }
+
+    switchTab(tab) {
+        this.activeTab = tab;
+        const btnActive = document.getElementById('tab-btn-active');
+        const btnPortfolio = document.getElementById('tab-btn-portfolio');
+        
+        if (tab === 'active') {
+            btnActive.classList.add('active');
+            btnPortfolio.classList.remove('active');
+            this.activeProjectSection.style.display = 'block';
+            this.portfolioSection.style.display = 'none';
+            this.loadActiveProject();
+        } else {
+            btnActive.classList.remove('active');
+            btnPortfolio.classList.add('active');
+            this.activeProjectSection.style.display = 'none';
+            this.portfolioSection.style.display = 'block';
+            this.loadPortfolio();
+        }
+    }
+
+    async loadActiveProject() {
+        try {
+            const res = await fetch('/api/projects/active');
+            const data = await res.json();
+            
+            if (data.active && data.project) {
+                this.currentProject = data.project;
+                this.renderActiveProject(data.project);
+            } else {
+                this.currentProject = null;
+                this.activeCard.style.display = 'none';
+                this.emptyActive.style.display = 'block';
+            }
+        } catch (err) {
+            console.error("Erro ao carregar projeto ativo:", err);
+            this.app.showToast("❌ Erro ao buscar projeto ativo.");
+        }
+    }
+
+    renderActiveProject(project) {
+        this.emptyActive.style.display = 'none';
+        this.activeCard.style.display = 'flex';
+        
+        this.titleEl.textContent = project.title;
+        this.descEl.textContent = project.description;
+        this.topicEl.textContent = project.topic_id;
+        this.tipsEl.textContent = project.tips;
+        this.criteriaEl.textContent = project.criteria;
+        
+        // Objetivos list
+        this.objectivesEl.innerHTML = '';
+        if (project.objectives && Array.isArray(project.objectives)) {
+            project.objectives.forEach(obj => {
+                const li = document.createElement('li');
+                li.textContent = obj;
+                this.objectivesEl.appendChild(li);
+            });
+        }
+        
+        // Dataset
+        if (project.dataset_name) {
+            this.datasetNameEl.textContent = project.dataset_name;
+            if (project.dataset_url) {
+                this.datasetLinkEl.style.display = 'inline-block';
+                this.datasetLinkEl.href = project.dataset_url;
+            } else {
+                this.datasetLinkEl.style.display = 'none';
+            }
+        } else {
+            this.datasetNameEl.textContent = "Nenhum dataset externo exigido.";
+            this.datasetLinkEl.style.display = 'none';
+        }
+    }
+
+    async loadPortfolio() {
+        try {
+            const res = await fetch('/api/projects/portfolio');
+            const portfolio = await res.json();
+            
+            const grid = document.getElementById('portfolio-grid');
+            const emptyPortfolio = document.getElementById('empty-state-portfolio');
+            grid.innerHTML = '';
+            
+            if (portfolio && portfolio.length > 0) {
+                emptyPortfolio.style.display = 'none';
+                portfolio.forEach(proj => {
+                    const card = this.createPortfolioCard(proj);
+                    grid.appendChild(card);
+                });
+            } else {
+                emptyPortfolio.style.display = 'block';
+            }
+        } catch (err) {
+            console.error("Erro ao carregar portfólio:", err);
+            this.app.showToast("❌ Erro ao buscar portfólio.");
+        }
+    }
+
+    createPortfolioCard(proj) {
+        const card = document.createElement('div');
+        card.className = 'portfolio-card glass-panel';
+        
+        const dateStr = proj.completed_at ? new Date(proj.completed_at).toLocaleDateString() : '';
+        
+        let githubHtml = '';
+        if (proj.github_url) {
+            githubHtml = `
+                <a href="${proj.github_url}" target="_blank" class="github-badge-link">
+                    📁 Repositório Git
+                </a>
+            `;
+        }
+        
+        card.innerHTML = `
+            <div>
+                <div class="portfolio-card-header">
+                    <span class="project-tag">${proj.topic_id}</span>
+                    <span class="portfolio-date">${dateStr}</span>
+                </div>
+                <h3>${proj.title}</h3>
+                <p class="portfolio-notes">${proj.student_notes || 'Sem anotações registradas.'}</p>
+            </div>
+            <div class="portfolio-footer-row">
+                ${githubHtml}
+                <span class="badge badge-success" style="background: rgba(102, 187, 106, 0.1); color: #66bb6a; border: 1px solid rgba(102, 187, 106, 0.2);">Concluído</span>
+            </div>
+        `;
+        return card;
+    }
+
+    openSubmitForm() {
+        if (!this.currentProject) return;
+        this.submitProjectId.value = this.currentProject.project_id;
+        this.githubUrlInput.value = '';
+        this.studentNotesInput.value = '';
+        this.modal.style.display = 'flex';
+    }
+
+    closeSubmitForm() {
+        this.modal.style.display = 'none';
+    }
+
+    async submitProjectDelivery() {
+        const projectId = this.submitProjectId.value;
+        const notes = this.studentNotesInput.value.trim();
+        const github = this.githubUrlInput.value.trim();
+        
+        if (!notes) {
+            this.app.showToast("⚠️ Descreva seus aprendizados antes de entregar!");
+            return;
+        }
+        
+        try {
+            const res = await fetch('/api/projects/complete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    project_id: parseInt(projectId),
+                    student_notes: notes,
+                    github_url: github || null
+                })
+            });
+            
+            const data = await res.json();
+            if (res.ok) {
+                this.app.showToast("🏆 Parabéns! Projeto adicionado ao seu Portfólio!");
+                this.closeSubmitForm();
+                // Recarrega estatísticas do dashboard
+                this.app.loadDashboardStats();
+                // Navega para aba portfólio
+                this.switchTab('portfolio');
+            } else {
+                this.app.showToast(`❌ ${data.detail || 'Erro ao submeter projeto.'}`);
+            }
+        } catch (err) {
+            console.error("Erro ao enviar entrega de projeto:", err);
+            this.app.showToast("❌ Erro ao conectar com o servidor.");
+        }
+    }
+}

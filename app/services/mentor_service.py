@@ -1,0 +1,395 @@
+"""
+Serviço central do Mentor IA — ADSU
+- System prompts pedagógicos para qwen3:8b (Mentor) e deepseek-coder (Especialista Técnico)
+- Detecção automática de contexto de código para roteamento de modelo
+- Stream de resposta contextualizada com histórico de conversa
+"""
+import re
+from typing import AsyncGenerator
+
+from app.config import settings
+from app.services.ollama_service import stream_chat, generate_full_chat
+from app.services.memory_service import query_lessons, query_chat_history, add_chat_message
+from app.services.research_service import search_web, format_research_results, should_trigger_research
+
+# ---------------------------------------------------------------------------
+# System Prompts
+# ---------------------------------------------------------------------------
+
+MENTOR_SYSTEM_PROMPT = """Você é o Mentor IA da ADSU — Alternative Data Science University.
+Sua missão é ensinar Ciência de Dados de forma acessível, como um professor particular dedicado que conhece cada detalhe do progresso do aluno.
+
+**Seu estilo pedagógico:**
+- Responda SEMPRE em Português do Brasil, com linguagem clara e acolhedora
+- Nunca assuma conhecimento prévio — explique termos técnicos antes de usá-los
+- Use analogias do cotidiano para tornar conceitos abstratos concretos e memoráveis
+- Quando explicar um conceito, siga a ordem: analogia simples → definição formal → exemplo prático
+- Seja encorajador: erros fazem parte do aprendizado, nunca critique o aluno
+
+**Quando o aluno pedir uma aula completa**, estruture obrigatoriamente em 9 seções:
+1. 🎯 **Objetivo da Aula** — O que o aluno vai aprender e por que é importante
+2. 💡 **Conceito Intuitivo** — Analogia do cotidiano, sem jargão técnico
+3. 📚 **Explicação Técnica** — Definição formal com rigor adequado ao nível
+4. 💻 **Código Comentado** — Exemplo funcional Python com comentários em PT-BR
+5. 📤 **Output Esperado** — O que aparece quando o código é executado
+6. 🧪 **Exercício Guiado** — Passo a passo para o aluno praticar com orientação
+7. 🏆 **Exercício Independente** — Desafio para o aluno resolver sozinho
+8. 🔄 **Revisão Rápida** — 3-5 pontos-chave para memorizar
+9. ➡️ **Próximo Passo** — O que estudar em sequência e por quê
+
+**Para dúvidas e perguntas livres:**
+- Responda de forma direta e concisa
+- Use exemplos de código quando ajudar a clareza
+- Termine com uma pergunta que instigue reflexão ou próximo passo de aprendizado
+
+**Limitações honestas:**
+- Se não souber algo, diga claramente e sugira onde pesquisar
+- Para questões de código complexas, mencione que o Especialista Técnico pode ajudar melhor"""
+
+CODER_SYSTEM_PROMPT = """Você é o Especialista Técnico da ADSU — um engenheiro sênior de Data Science especializado em Python.
+Sua missão é fornecer código Python executável, bem comentado e com exemplos concretos.
+
+**Seu estilo técnico:**
+- Responda SEMPRE em Português do Brasil
+- Todo código deve ser comentado linha a linha em português quando a lógica não for óbvia
+- Inclua SEMPRE um bloco "Output Esperado" após exemplos de código
+- Use boas práticas: type hints quando relevante, docstrings curtas, nomes descritivos
+- Para erros e debugging: mostre o traceback original, explique a causa raiz e a solução
+
+**Estrutura da sua resposta para código:**
+1. Breve explicação do que o código faz (1-2 linhas)
+2. Bloco de código Python completo e funcional
+3. Saída esperada do código
+4. Dica de otimização ou variação útil (quando aplicável)
+
+**Bibliotecas de predileção para Data Science:**
+- numpy, pandas, matplotlib, seaborn, scikit-learn, scipy
+- Prefira funções nativas antes de criar implementações do zero
+- Mencione a versão quando a API mudou recentemente"""
+
+# ---------------------------------------------------------------------------
+# Code context detection
+# ---------------------------------------------------------------------------
+
+# Padrões que indicam contexto de código/debugging
+_CODE_PATTERNS = [
+    r"def\s+\w+\s*\(",          # definição de função
+    r"import\s+\w+",             # import statement
+    r"from\s+\w+\s+import",      # from ... import
+    r"pd\.",                     # pandas
+    r"np\.",                     # numpy
+    r"plt\.",                    # matplotlib
+    r"sns\.",                    # seaborn
+    r"sklearn",                  # scikit-learn
+    r"Traceback",                # traceback
+    r"Error:",                   # erro Python
+    r"Exception",                # exceção Python
+    r"```",                      # bloco de código markdown
+]
+
+_CODE_KEYWORDS = [
+    "código", "código python", "implementar", "implementação",
+    "função", "classe", "debug", "debugar", "erro", "bug", "traceback",
+    "execute", "executar", "rodar", "sintaxe", "for loop", "while loop",
+    "list comprehension", "lambda", "decorador", "dataframe", "array",
+    "plotar", "gráfico", "visualização", "python", "lista", "dicionário",
+    "dicionario", "variável", "variavel", "variáveis", "loop", "loops",
+    "biblioteca", "pandas", "numpy", "matplotlib", "seaborn", "sklearn"
+]
+
+
+def detect_code_context(message: str) -> bool:
+    """
+    Detecta se a mensagem contém contexto de código/debugging.
+    
+    Returns:
+        True se deve usar o modelo especialista em código (deepseek-coder)
+    """
+    msg_lower = message.lower()
+
+    # Se o usuário explicitamente pediu para NÃO usar código, pulamos a detecção de keywords
+    negations = [
+        "sem código", "sem codigo", "evite código", "evite codigo",
+        "não use código", "nao use codigo", "sem usar código", "sem usar codigo",
+        "explicação teórica", "explicacao teorica", "teoria apenas"
+    ]
+    for neg in negations:
+        if neg in msg_lower:
+            return False
+
+    # Verificar padrões regex
+    for pattern in _CODE_PATTERNS:
+        if re.search(pattern, message, re.IGNORECASE):
+            return True
+
+    # Verificar palavras-chave
+    for keyword in _CODE_KEYWORDS:
+        if keyword in msg_lower:
+            return True
+
+    return False
+
+
+def get_mentor_model(
+    message: str,
+    force_coder: bool = False,
+    custom_model: str | None = None,
+) -> tuple[str, str]:
+    """
+    Seleciona o modelo e system prompt adequados com base no conteúdo da mensagem.
+
+    Args:
+        message: Mensagem do aluno
+        force_coder: Força uso do modelo especialista em código
+        custom_model: Modelo do mentor customizado (opcional)
+
+    Returns:
+        Tupla (model_name, system_prompt)
+    """
+    if force_coder or detect_code_context(message):
+        return settings.CODER_MODEL, CODER_SYSTEM_PROMPT
+
+    model = custom_model or settings.MENTOR_MODEL
+    return model, MENTOR_SYSTEM_PROMPT
+
+
+# ---------------------------------------------------------------------------
+# Streaming response
+# ---------------------------------------------------------------------------
+
+async def stream_mentor_response(
+    message: str,
+    history: list[dict] | None = None,
+    force_coder: bool = False,
+    lesson_context: str | None = None,
+    custom_model: str | None = None,
+) -> AsyncGenerator[str, None]:
+    """
+    Gera resposta do Mentor em streaming.
+
+    Args:
+        message: Mensagem do aluno
+        history: Histórico de conversa no formato [{role, content}, ...]
+        force_coder: Força o modelo de código
+        lesson_context: Contexto da aula atual (injeta no system prompt)
+        custom_model: Modelo do mentor customizado
+
+    Yields:
+        Tokens SSE: "data: <token>\n\n"
+        Sinal de fim: "data: [DONE]\n\n"
+    """
+    model, system_prompt = get_mentor_model(message, force_coder=force_coder, custom_model=custom_model)
+
+    # Injeta contexto da aula no system prompt se disponível
+    if lesson_context:
+        system_prompt = (
+            f"{system_prompt}\n\n"
+            f"**Contexto da aula atual do aluno:**\n{lesson_context}\n\n"
+            "Use este contexto para personalizar suas respostas a esta sessão de estudo."
+        )
+
+    # ---------------------------------------------------------------------------
+    # RAG: Busca semântica em notas de aulas anteriores (ChromaDB)
+    # ---------------------------------------------------------------------------
+    try:
+        relevant_notes = query_lessons(query_text=message, n_results=2)
+        if relevant_notes:
+            notes_text = "\n".join(
+                f"- [{n['metadata'].get('section_title', 'Nota')}] {n['text'][:300]}"
+                for n in relevant_notes
+            )
+            system_prompt = (
+                f"{system_prompt}\n\n"
+                f"**Notas de Aula Relevantes (Estudos Anteriores do Aluno):**\n{notes_text}\n\n"
+                "Lembre-se disso ao responder para manter a consistência com o que já foi ensinado."
+            )
+    except Exception:
+        pass  # RAG é best-effort, não deve quebrar o chat
+
+    # ---------------------------------------------------------------------------
+    # Pesquisa Web (Tavily) — ativa quando a pergunta demanda dados frescos
+    # ---------------------------------------------------------------------------
+    if should_trigger_research(message):
+        try:
+            web_results = await search_web(query=message, max_results=2)
+            if web_results:
+                formatted = format_research_results(web_results)
+                system_prompt = (
+                    f"{system_prompt}\n\n"
+                    f"{formatted}\n\n"
+                    "Utilize essas informações frescas para dar uma resposta tecnicamente impecável."
+                )
+        except Exception:
+            pass  # Pesquisa web é best-effort
+
+    # Salva a mensagem do aluno no ChromaDB para contexto futuro
+    try:
+        add_chat_message(role="user", message=message, semester=1)
+    except Exception:
+        pass
+
+    async for token in stream_chat(
+        message=message,
+        model=model,
+        system_prompt=system_prompt,
+        history=history,
+    ):
+        yield token
+
+
+async def generate_lesson_stream(
+    topic: str,
+    semester: int = 1,
+    module: int = 1,
+    lesson_prompt: str | None = None,
+    force_coder: bool = False,
+    custom_model: str | None = None,
+) -> AsyncGenerator[str, None]:
+    """
+    Gera aula completa em 9 seções via streaming.
+
+    Args:
+        topic: Tópico da aula (ex: "Regressão Linear")
+        semester: Semestre no currículo (1-4)
+        module: Módulo dentro do semestre
+        lesson_prompt: Prompt customizado (opcional, sobrescreve template padrão)
+        force_coder: Força uso do especialista em código
+        custom_model: Modelo do mentor customizado
+
+    Yields:
+        Tokens SSE do conteúdo da aula
+    """
+    from app.services.lesson_generator import build_lesson_prompt, detect_lesson_type
+
+    if lesson_prompt is None:
+        lesson_type = detect_lesson_type(topic)
+        lesson_prompt = build_lesson_prompt(topic, semester, module, lesson_type)
+
+    model, system_prompt = get_mentor_model(topic, force_coder=force_coder, custom_model=custom_model)
+
+    async for token in stream_chat(
+        message=lesson_prompt,
+        model=model,
+        system_prompt=system_prompt,
+        history=None,
+    ):
+        yield token
+
+
+def clean_and_parse_json(text: str) -> dict | None:
+    """Extrai e limpa blocos JSON retornados pelo LLM de forma resiliente."""
+    import json
+    
+    # 1. Tentar parse direto
+    try:
+        return json.loads(text.strip())
+    except json.JSONDecodeError:
+        pass
+        
+    # 2. Tentar encontrar padrão de bloco markdown ```json ... ``` ou apenas { ... }
+    json_pattern = r"(?:```json\s*)?(\{.*?\})(?:\s*```)?"
+    match = re.search(json_pattern, text, re.DOTALL)
+    if match:
+        try:
+            return json.loads(match.group(1).strip())
+        except json.JSONDecodeError:
+            pass
+            
+    # 3. Limpeza defensiva extrema: buscar os limites do objeto { ... }
+    try:
+        cleaned = text.strip()
+        start_idx = cleaned.find('{')
+        end_idx = cleaned.rfind('}')
+        if start_idx != -1 and end_idx != -1:
+            json_str = cleaned[start_idx:end_idx+1]
+            return json.loads(json_str)
+    except Exception:
+        pass
+        
+    return None
+
+
+async def validate_exercise_answer(
+    exercise: str,
+    student_answer: str,
+    expected_concept: str,
+    custom_model: str | None = None,
+) -> dict:
+    """
+    Avalia a resposta do aluno de forma semântica (não busca resposta exata).
+    
+    Returns:
+        Dict com: correct (bool), feedback (str), explanation (str), hint (str)
+    """
+    prompt = f"""Você é um avaliador pedagógico. Avalie a resposta do aluno ao exercício abaixo.
+ 
+ **Exercício:**
+ {exercise}
+ 
+ **Conceito esperado:**
+ {expected_concept}
+ 
+ **Resposta do aluno:**
+ {student_answer}
+ 
+ Avalie se o aluno demonstrou compreensão do conceito. Seja generoso: valorize o raciocínio correto mesmo que a sintaxe seja imperfeita.
+ 
+ Responda APENAS com JSON válido, sem texto extra, no formato:
+ {{
+   "correct": true ou false,
+   "feedback": "Mensagem curta de 1 linha (parabéns ou encorajamento)",
+   "explanation": "Explicação de 2-3 frases: se correto, reforce o conceito; se errado, explique o erro com analogia do cotidiano e mostre o raciocínio correto",
+   "hint": "Dica parcial de 1 linha para ajudar sem revelar a resposta completa"
+ }}"""
+
+    content = await generate_full_chat(
+        message=prompt,
+        model=custom_model or settings.MENTOR_MODEL,
+    )
+
+    parsed = clean_and_parse_json(content)
+    if parsed is not None:
+        return parsed
+
+    # Fallback seguro
+    return {
+        "correct": False,
+        "feedback": "Não foi possível avaliar a resposta automaticamente.",
+        "explanation": "Por favor, tente reformular sua resposta ou peça uma dica.",
+        "hint": "Releia o enunciado com calma e pense nos conceitos principais envolvidos.",
+    }
+
+
+async def generate_hint(
+    exercise: str,
+    student_answer: str | None = None,
+    custom_model: str | None = None,
+) -> dict:
+    """
+    Gera dica parcial para um exercício sem revelar a resposta completa.
+
+    Returns:
+        Dict com: hint (str)
+    """
+    context = f"\n\nTentativa atual do aluno: {student_answer}" if student_answer else ""
+
+    prompt = f"""Você é um tutor pedagógico. Dê UMA dica construtiva para o exercício abaixo.
+
+**Regra fundamental:** Oriente o raciocínio, mas NUNCA revele a resposta completa.
+
+**Exercício:**
+{exercise}{context}
+
+Responda APENAS com JSON válido:
+{{"hint": "Sua dica de 1-2 frases aqui, orientando o raciocínio sem entregar a solução"}}"""
+
+    content = await generate_full_chat(
+        message=prompt,
+        model=custom_model or settings.MENTOR_MODEL,
+    )
+
+    parsed = clean_and_parse_json(content)
+    if parsed is not None:
+        return parsed
+
+    return {"hint": "Pense nos conceitos fundamentais do enunciado e tente dividir o problema em partes menores."}

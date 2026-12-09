@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADSU — Alternative Data Science University</title>
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <!-- Fonts: Geist Sans & Mono -->
+    <link href="https://cdn.jsdelivr.net/npm/geist@1.0.0/dist/fonts/geist-sans/style.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/geist@1.0.0/dist/fonts/geist-mono/style.css" rel="stylesheet">
+    
+    <!-- Marked.js for Markdown Rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- Highlight.js for Syntax Highlighting -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <aside class="sidebar" id="main-sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <svg class="logo-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent-primary);flex-shrink:0">
+                        <path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>
+                    </svg>
+                    <span class="logo-text">ADSU</span>
+                </div>
+                <button class="btn-sidebar-collapse" id="btn-sidebar-collapse" onclick="window.sidebarManager.toggle()" title="Recolher menu">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+                </button>
+            </div>
+            
+            <nav class="sidebar-nav">
+                <a href="#dashboard" class="nav-item active" data-target="page-dashboard" data-label="Dashboard">
+                    <span class="nav-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+                    </span>
+                    <span class="nav-text">Dashboard</span>
+                </a>
+                <a href="#aulas" class="nav-item" data-target="page-aulas" data-label="Aulas">
+                    <span class="nav-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                    </span>
+                    <span class="nav-text">Aulas</span>
+                </a>
+                <a href="#exercicios" class="nav-item" data-target="page-exercicios" data-label="Exercícios">
+                    <span class="nav-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                    </span>
+                    <span class="nav-text">Exercícios</span>
+                </a>
+                <a href="#revisoes" class="nav-item" data-target="page-revisoes" data-label="Revisões">
+                    <span class="nav-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                    </span>
+                    <span class="nav-text">Revisões</span>
+                </a>
+                <a href="#projetos" class="nav-item" data-target="page-projetos" data-label="Projetos">
+                    <span class="nav-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+                    </span>
+                    <span class="nav-text">Projetos</span>
+                </a>
+                <a href="#roadmap" class="nav-item" data-target="page-roadmap" data-label="Roadmap">
+                    <span class="nav-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
+                    </span>
+                    <span class="nav-text">Roadmap</span>
+                </a>
+                <a href="#mentor" class="nav-item" data-target="page-mentor" data-label="Mentor IA">
+                    <span class="nav-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a9 9 0 0 1 9 9c0 3.6-2.1 6.7-5.2 8.2L15 21H9l-.8-1.8A9 9 0 0 1 3 11 9 9 0 0 1 12 2z"/><path d="M9 9h.01M15 9h.01M9.5 13a3.5 3.5 0 0 0 5 0"/></svg>
+                    </span>
+                    <span class="nav-text">Mentor IA</span>
+                </a>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <div class="user-profile">
+                    <div class="user-avatar">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    </div>
+                    <div class="user-info">
+                        <p class="user-name">Cientista de Dados</p>
+                        <p class="user-role">Estudante Autônomo</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- 1. DASHBOARD PAGE -->
+            <section id="page-dashboard" class="page-view active">
+                <header class="page-header">
+                    <div>
+                        <h1>Dashboard de Aprendizado</h1>
+                        <p class="subtitle">Bem-vindo de volta! Acompanhe sua evolução em tempo real.</p>
+                    </div>
+                    <div class="server-status" id="server-status-badge">
+                        <span class="status-dot"></span>
+                        <span class="status-text">Conectando...</span>
+                    </div>
+                </header>
+
+                <div class="dashboard-grid">
+                    <!-- Widget 1: Progresso Geral -->
+                    <div class="dashboard-card glass-panel main-stat-card">
+                        <div class="card-header">
+                            <h3>Progresso Geral do Semestre</h3>
+                            <span class="card-icon">📈</span>
+                        </div>
+                        <div class="stat-progress-container">
+                            <div class="progress-circle-wrapper">
+                                <svg class="progress-ring" width="120" height="120">
+                                    <circle class="progress-ring-bg" stroke="rgba(255,255,255,0.05)" stroke-width="8" fill="transparent" r="50" cx="60" cy="60"/>
+                                    <circle class="progress-ring-fill" id="dashboard-progress-ring" stroke="url(#gradient-accent)" stroke-width="8" stroke-dasharray="314.16" stroke-dashoffset="314.16" stroke-linecap="round" fill="transparent" r="50" cx="60" cy="60"/>
+                                    <defs>
+                                        <linearGradient id="gradient-accent" x1="0%" y1="0%" x2="100%" y2="100%">
+                                            <stop offset="0%" stop-color="hsl(150, 80%, 45%)" />
+                                            <stop offset="100%" stop-color="hsl(150, 60%, 60%)" />
+                                        </linearGradient>
+                                    </defs>
+                                </svg>
+                                <div class="progress-percentage"><span id="dashboard-progress-val">0</span>%</div>
+                            </div>
+                            <div class="progress-details">
+                                <p class="stat-main" id="dashboard-semester-title">Semestre 1</p>
+                                <p class="stat-subtitle" id="dashboard-semester-sub">Módulos Concluídos</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Widget 2: Aulas Concluídas -->
+                    <div class="dashboard-card glass-panel" id="card-completed-lessons" style="cursor: pointer;">
+                        <div class="card-header">
+                            <h3>Aulas Concluídas</h3>
+                            <span class="card-icon">📖</span>
+                        </div>
+                        <div class="stat-box">
+                            <p class="stat-number" id="dashboard-lessons-count">0</p>
+                            <p class="stat-label">Conceitos masterizados</p>
+                        </div>
+                    </div>
+
+                    <!-- Widget 3: Streak de Estudos -->
+                    <div class="dashboard-card glass-panel streak-card">
+                        <div class="card-header">
+                            <h3>Streak de Estudos</h3>
+                            <span class="card-icon">🔥</span>
+                        </div>
+                        <div class="stat-box">
+                            <p class="stat-number" id="dashboard-streak-count">0</p>
+                            <p class="stat-label">Dias seguidos estudando</p>
+                        </div>
+                    </div>
+
+                    <!-- Widget 4: Revisões Pendentes -->
+                    <div class="dashboard-card glass-panel" id="card-pending-reviews" style="cursor: pointer;">
+                        <div class="card-header">
+                            <h3>Revisões Pendentes</h3>
+                            <span class="card-icon">🔄</span>
+                        </div>
+                        <div class="stat-box">
+                            <p class="stat-number" id="dashboard-reviews-count">0</p>
+                            <p class="stat-label">Cards aguardando repetição</p>
+                        </div>
+                    </div>
+
+                    <!-- Widget 4: Próxima Aula Sugerida -->
+                    <div class="dashboard-card glass-panel suggest-card">
+                        <div class="card-header">
+                            <h3>Recomendado Hoje</h3>
+                            <span class="card-icon">💡</span>
+                        </div>
+                        <div class="stat-box">
+                            <p class="stat-desc-title" id="dashboard-next-lesson-title">Introdução ao Python</p>
+                            <p class="stat-desc-sub" id="dashboard-next-lesson-module">Módulo 1: Fundamentos Básicos</p>
+                            <button class="btn btn-primary" onclick="window.appRouter.navigateTo('page-aulas')">Iniciar Aula</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent History Area -->
+                <div class="dashboard-section-title">
+                    <h2>Estatísticas das Coleções do Sistema</h2>
+                </div>
+                <div class="glass-panel db-stats-panel">
+                    <div class="db-stat-item">
+                        <span class="db-icon">📚</span>
+                        <div class="db-info">
+                            <p class="db-name">Aulas Salvas</p>
+                            <p class="db-val" id="db-lessons-val">0</p>
+                        </div>
+                    </div>
+                    <div class="db-stat-item">
+                        <span class="db-icon">⚡</span>
+                        <div class="db-info">
+                            <p class="db-name">Dificuldades Detectadas</p>
+                            <p class="db-val" id="db-difficulties-val">0</p>
+                        </div>
+                    </div>
+                    <div class="db-stat-item">
+                        <span class="db-icon">📇</span>
+                        <div class="db-info">
+                            <p class="db-name">Memória FSRS (Reviews)</p>
+                            <p class="db-val" id="db-reviews-val">0</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. AULAS PAGE -->
+            <section id="page-aulas" class="page-view">
+                <header class="page-header">
+                    <div>
+                        <h1>Área de Estudos — Aulas</h1>
+                        <p class="subtitle">Selecione um tópico e o Mentor gera sua aula completa em 9 seções.</p>
+                    </div>
+                </header>
+
+                <div class="lesson-layout">
+                    <!-- Painel lateral de tópicos -->
+                    <div class="lesson-topic-panel glass-panel">
+                        <div class="lesson-input-group">
+                            <label>Tópico da Aula</label>
+                            <textarea id="lesson-topic-input" rows="2" placeholder="Ex: Regressão Linear, Pandas DataFrames..."></textarea>
+                            <button id="btn-generate-lesson" class="btn-generate">
+                                <span>✨</span> Gerar Aula
+                            </button>
+                        </div>
+
+                        <div class="topics-section-title">Tópicos Sugeridos</div>
+                        <div id="lesson-topics-list">
+                            <p style="font-size:12px;color:var(--text-muted);text-align:center;padding:16px 0;">Carregando tópicos...</p>
+                        </div>
+                    </div>
+
+                    <!-- Área de conteúdo da aula -->
+                    <div class="lesson-content-area">
+                        <!-- Estado vazio -->
+                        <div class="lesson-empty-state" id="lesson-empty-state">
+                            <span class="empty-icon">📖</span>
+                            <h3>Escolha um tópico para começar</h3>
+                            <p>Selecione um tópico sugerido ou digite o seu próprio e clique em "Gerar Aula"</p>
+                        </div>
+
+                        <!-- Conteúdo ativo (oculto inicialmente) -->
+                        <div id="lesson-active-container" style="display:none;flex:1;flex-direction:column;gap:12px;overflow:hidden;">
+                            <div class="lesson-active-header">
+                                <span id="lesson-title-text" class="lesson-title-text">Aula em andamento...</span>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <span id="lesson-model-badge" class="lesson-model-badge mentor">🧠 Mentor</span>
+                                    <button id="btn-lesson-fullscreen" class="btn-fullscreen" onclick="window.lessonViewer.toggleFullscreen()" title="Maximizar / Tela Cheia">
+                                        ⛶
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="lesson-generation-progress" id="lesson-progress-bar">
+                                <div class="progress-fill" style="width:0%"></div>
+                            </div>
+
+                            <div class="glass-panel lesson-stream-panel">
+                                <div id="lesson-stream-output" class="lesson-stream-output"></div>
+                            </div>
+
+                            <div class="lesson-action-bar" id="lesson-action-bar" style="display:none;">
+                                <button class="btn btn-primary" id="btn-complete-lesson" style="display:none;" onclick="window.lessonViewer.completeLesson()">
+                                    ✅ Concluir Aula
+                                </button>
+                                <button class="btn-secondary" onclick="window.lessonViewer.practiceExercises()">
+                                    🧪 Praticar Exercícios
+                                </button>
+                                <button class="btn-secondary" onclick="window.appRouter.navigateTo('page-mentor')">
+                                    🧠 Perguntar ao Mentor
+                                </button>
+                                <button class="btn-secondary" onclick="window.lessonViewer.resetLesson()">
+                                    🔄 Nova Aula
+                                </button>
+                            </div>
+
+                            <!-- Busca Semântica de Notas -->
+                            <div class="notes-search-panel glass-panel">
+                                <h4>🔍 Minhas Notas de Estudo</h4>
+                                <div class="search-input-row">
+                                    <input type="text" id="search-notes-input" placeholder="Buscar nas aulas estudadas..." />
+                                    <button class="btn-secondary" id="btn-search-notes">Buscar</button>
+                                </div>
+                                <div id="search-notes-results" class="search-notes-results">
+                                    <p style="color:var(--text-muted);font-size:13px;">Conclua aulas para indexar suas notas e buscá-las aqui.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. EXERCÍCIOS PAGE -->
+            <section id="page-exercicios" class="page-view">
+                <header class="page-header">
+                    <div>
+                        <h1>Exercícios & Desafios</h1>
+                        <p class="subtitle">Pratique, valide seu conhecimento e peça dicas ao Mentor.</p>
+                    </div>
+                </header>
+
+                <div class="exercise-layout">
+                    <!-- Painel de navegação de exercícios -->
+                    <div class="exercise-nav-panel glass-panel">
+                        <div class="exercise-nav-title">Exercícios Disponíveis</div>
+                        <div id="exercise-nav-list">
+                            <!-- Populado pelo JS -->
+                        </div>
+                    </div>
+
+                    <!-- Painel principal do exercício -->
+                    <div class="exercise-main">
+                        <!-- Estado vazio -->
+                        <div class="exercise-empty-state glass-panel" id="exercise-empty-state">
+                            <span class="empty-icon">📝</span>
+                            <h3>Nenhum exercício selecionado</h3>
+                            <p>Selecione um exercício ao lado ou gere uma aula primeiro para ter exercícios contextualizados</p>
+                            <button class="btn-secondary" onclick="window.appRouter.navigateTo('page-aulas')">📖 Ir para Aulas</button>
+                        </div>
+
+                        <!-- Exercício ativo (oculto inicialmente) -->
+                        <div id="exercise-active-panel" style="display:none;flex:1;flex-direction:column;gap:16px;overflow:hidden;">
+                            <div class="exercise-panel-header glass-panel">
+                                <span id="exercise-difficulty-badge" class="exercise-difficulty-badge guided">Exercício Guiado</span>
+                                <span id="exercise-topic-label" style="font-size:14px;font-weight:600;flex:1;">Tópico</span>
+                                <div class="exercise-progress-dots" id="exercise-progress-dots"></div>
+                            </div>
+
+                            <div class="exercise-scroll-area">
+                                <!-- Enunciado -->
+                                <div class="exercise-statement glass-panel">
+                                    <h4>📋 Enunciado</h4>
+                                    <div id="exercise-statement-content"></div>
+                                </div>
+
+                                <!-- Área de resposta -->
+                                <div class="glass-panel" style="display:flex;flex-direction:column;gap:12px;">
+                                    <div class="answer-type-toggle">
+                                        <button id="btn-toggle-text" class="toggle-btn active" onclick="window.exerciseManager.setAnswerMode('text')">📝 Texto</button>
+                                        <button id="btn-toggle-code" class="toggle-btn" onclick="window.exerciseManager.setAnswerMode('code')">💻 Código</button>
+                                    </div>
+                                    <textarea id="exercise-answer-input" placeholder="Digite sua resposta aqui..."></textarea>
+                                    <div class="exercise-action-buttons">
+                                        <button id="btn-check-answer" class="btn-check" onclick="window.exerciseManager.checkAnswer()">✓ Verificar Resposta</button>
+                                        <button id="btn-get-hint" class="btn-hint" onclick="window.exerciseManager.getHint()">💡 Pedir Dica</button>
+                                        <button id="btn-view-solution" class="btn-solution" onclick="window.exerciseManager.showSolution()">🔓 Ver Solução</button>
+                                    </div>
+                                </div>
+
+                                <!-- Área de feedback -->
+                                <div id="exercise-feedback-area" class="exercise-feedback-area">
+                                    <div class="feedback-header">
+                                        <span id="feedback-icon" class="feedback-icon">✅</span>
+                                        <span id="feedback-title">Correto!</span>
+                                    </div>
+                                    <div id="feedback-explanation" class="feedback-explanation"></div>
+                                    <button class="btn-next-exercise" id="btn-next-exercise" onclick="window.exerciseManager.nextExercise()" style="display:none;">
+                                        Próximo Exercício →
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. REVISÕES PAGE -->
+            <section id="page-revisoes" class="page-view">
+                <header class="page-header">
+                    <div>
+                        <h1>Revisão Espaçada (FSRS)</h1>
+                        <p class="subtitle">Fortaleça sua memória de longo prazo revisando conceitos no tempo exato sugerido pelo algoritmo FSRS.</p>
+                    </div>
+                </header>
+
+                <!-- Container do Quiz / FSRS -->
+                <div class="reviews-wrapper" id="reviews-wrapper">
+                    <!-- Progresso e Contagem -->
+                    <div class="reviews-header-stats">
+                        <span id="review-progress-text">Card 1 de 5 pendentes hoje</span>
+                        <div class="review-progress-bar-bg">
+                            <div class="review-progress-bar-fill" id="review-progress-bar" style="width: 20%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Review Card Principal (novo layout linear) -->
+                    <div class="review-card glass-panel" id="review-card">
+
+                        <!-- Cabeçalho do card -->
+                        <div class="review-card-header">
+                            <div class="review-card-badge">
+                                <span class="review-card-badge-label">CONCEITO</span>
+                                <span class="review-card-badge-value" id="card-front-concept">Viés e Variância</span>
+                            </div>
+                            <div class="review-card-meta">
+                                <span class="review-state-pill">📋 Pergunta</span>
+                            </div>
+                        </div>
+
+                        <!-- Corpo: Pergunta -->
+                        <div class="review-card-question-area">
+                            <p class="review-card-question" id="card-front-question">
+                                O que acontece com o viés e a variância sob o fenômeno de overfitting?
+                            </p>
+                        </div>
+
+                        <!-- Botão de revelar -->
+                        <div class="review-card-reveal-zone" id="review-card-reveal-zone">
+                            <button class="btn-reveal-answer" id="btn-reveal-answer" onclick="window.revisionManager.revealAnswer()">
+                                <span class="reveal-icon">👁️</span>
+                                <span>Revelar Resposta</span>
+                            </button>
+                        </div>
+
+                        <!-- Área de Resposta (oculta até revelar) -->
+                        <div class="review-card-answer-area" id="review-card-answer-area" style="display: none;">
+                            <div class="review-answer-separator">
+                                <span class="separator-label">✨ Resposta</span>
+                            </div>
+                            <div class="review-card-answer-body" id="card-back-answer">
+                                No overfitting, o modelo decora o ruído dos dados de treino.
+                            </div>
+
+                            <!-- Avaliação FSRS -->
+                            <div class="review-rating-zone">
+                                <p class="review-rating-prompt">Como foi lembrar esse conceito?</p>
+                                <div class="review-rating-grid">
+                                    <button class="review-rating-btn again" onclick="window.revisionManager.submitRating(1)">
+                                        <span class="rating-dot" style="background:#ef5350;"></span>
+                                        <div class="rating-info">
+                                            <span class="rating-name">Again</span>
+                                            <span class="rating-next">em 10 min</span>
+                                        </div>
+                                    </button>
+                                    <button class="review-rating-btn hard" onclick="window.revisionManager.submitRating(2)">
+                                        <span class="rating-dot" style="background:#ffca28;"></span>
+                                        <div class="rating-info">
+                                            <span class="rating-name">Hard</span>
+                                            <span class="rating-next">em 2 dias</span>
+                                        </div>
+                                    </button>
+                                    <button class="review-rating-btn good" onclick="window.revisionManager.submitRating(3)">
+                                        <span class="rating-dot" style="background:#66bb6a;"></span>
+                                        <div class="rating-info">
+                                            <span class="rating-name">Good</span>
+                                            <span class="rating-next">em 4 dias</span>
+                                        </div>
+                                    </button>
+                                    <button class="review-rating-btn easy" onclick="window.revisionManager.submitRating(4)">
+                                        <span class="rating-dot" style="background:#00d4ff;"></span>
+                                        <div class="rating-info">
+                                            <span class="rating-name">Easy</span>
+                                            <span class="rating-next">em 10 dias</span>
+                                        </div>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Painel de Fila Vazia (Sucesso/Estudos Concluídos) -->
+                <div class="coming-soon-panel glass-panel" id="empty-state-revisions" style="display:none;">
+                    <span class="soon-icon">🎉</span>
+                    <h2>Tudo Revisado por Hoje!</h2>
+                    <p>Excelente trabalho! Seus flashcards conceituais estão em dia e consolidados na sua memória de longo prazo.</p>
+                    <p style="color:var(--text-muted);font-size:13px;margin-top:10px;">Conclua novas aulas no Roadmap para gerar novos cards de repetição.</p>
+                    <button class="btn btn-primary" style="margin-top:15px;" onclick="window.appRouter.navigateTo('page-roadmap')">Ver Roadmap</button>
+                </div>
+            </section>
+
+            <!-- 5. PROJETOS PAGE -->
+            <section id="page-projetos" class="page-view">
+                <header class="page-header">
+                    <div>
+                        <h1>Projetos & Portfólio</h1>
+                        <p class="subtitle">Aplique conceitos teóricos em desafios reais e monte um portfólio profissional de Ciência de Dados.</p>
+                    </div>
+                    <!-- Abas de Alternância -->
+                    <div class="projects-tabs">
+                        <button class="btn-tab active" id="tab-btn-active" onclick="window.projectManager.switchTab('active')">
+                            💼 Projeto Sugerido
+                        </button>
+                        <button class="btn-tab" id="tab-btn-portfolio" onclick="window.projectManager.switchTab('portfolio')">
+                            🏆 Meu Portfólio
+                        </button>
+                    </div>
+                </header>
+
+                <!-- ABA 1: PROJETO ATIVO -->
+                <div class="projects-content-wrapper" id="active-project-section">
+                    <!-- Card de Projeto Ativo -->
+                    <div class="project-active-card glass-panel" id="project-active-card" style="display: none;">
+                        <div class="project-card-header">
+                            <span class="project-tag" id="active-project-topic">Regressão Linear</span>
+                            <span class="project-status-badge">EM ANDAMENTO</span>
+                        </div>
+                        
+                        <h2 class="project-title" id="active-project-title">Predição de Preços de Casas</h2>
+                        <p class="project-description" id="active-project-desc">
+                            Desenvolva um modelo de regressão linear do scikit-learn utilizando o dataset clássico do Boston Housing para modelar a variação dos preços com base na área útil.
+                        </p>
+
+                        <!-- Objetivos do Projeto -->
+                        <div class="project-section-block">
+                            <h3>🎯 Objetivos e Atribuições</h3>
+                            <ul class="project-objectives-list" id="active-project-objectives">
+                                <li>Realizar análise exploratória identificando correlações.</li>
+                                <li>Treinar o estimador linear.</li>
+                                <li>Avaliar usando as métricas R² e RMSE.</li>
+                            </ul>
+                        </div>
+
+                        <!-- Dicas & Dataset -->
+                        <div class="project-grid-two-cols">
+                            <div class="project-info-box glass-panel">
+                                <h4>💡 Dicas de Implementação</h4>
+                                <p id="active-project-tips">Use 'StandardScaler' para escala e normalize as variáveis numéricas para acelerar e garantir a estabilidade do modelo linear.</p>
+                            </div>
+                            <div class="project-info-box glass-panel">
+                                <h4>📊 Dataset Recomendado</h4>
+                                <div class="dataset-info">
+                                    <span class="dataset-name" id="active-project-dataset-name">Boston Housing CSV</span>
+                                    <a href="#" target="_blank" class="btn btn-secondary btn-sm" id="active-project-dataset-link">
+                                        📥 Baixar Dataset
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Critério de Conclusão -->
+                        <div class="project-section-block criteria-block">
+                            <h3>✅ Critérios de Conclusão</h3>
+                            <p id="active-project-criteria">Um notebook Jupyter contendo visualizações dos resíduos, a reta traçada sobre os dados e acurácia superior a R² 0.65.</p>
+                        </div>
+
+                        <!-- Rodapé de Ação -->
+                        <div class="project-action-footer">
+                            <button class="btn btn-primary" onclick="window.projectManager.openSubmitForm()">
+                                🚀 Concluir e Adicionar ao Portfólio
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Empty State Projeto Ativo -->
+                    <div class="coming-soon-panel glass-panel" id="empty-state-active-project">
+                        <span class="soon-icon">📚</span>
+                        <h2>Nenhum Projeto Ativo</h2>
+                        <p>Para desbloquear seu primeiro mini-projeto aplicado de Ciência de Dados, conclua tópicos de estudo no Roadmap!</p>
+                        <button class="btn btn-primary" style="margin-top: 15px;" onclick="window.appRouter.navigateTo('page-roadmap')">Ir para o Roadmap</button>
+                    </div>
+
+                    <!-- Modal / Formulário de Entrega (Oculto por padrão) -->
+                    <div class="submit-project-overlay" id="submit-project-modal" style="display: none;">
+                        <div class="submit-project-form-container glass-panel">
+                            <div class="form-header">
+                                <h3>🎓 Registrar Entrega de Projeto</h3>
+                                <button class="btn-close-modal" onclick="window.projectManager.closeSubmitForm()">✕</button>
+                            </div>
+                            <div class="form-body">
+                                <input type="hidden" id="submit-project-id" />
+                                <div class="form-group">
+                                    <label for="submit-github-url">🔗 Link do Repositório GitHub (Opcional)</label>
+                                    <input type="url" id="submit-github-url" placeholder="https://github.com/seu-usuario/projeto-adsu" class="form-control" />
+                                </div>
+                                <div class="form-group">
+                                    <label for="submit-student-notes">✍️ Notas de Estudo e Aprendizados</label>
+                                    <textarea id="submit-student-notes" placeholder="Descreva os principais desafios técnicos que você enfrentou, como os superou e o que aprendeu com esse projeto..." rows="6" class="form-control"></textarea>
+                                </div>
+                            </div>
+                            <div class="form-footer">
+                                <button class="btn btn-secondary" onclick="window.projectManager.closeSubmitForm()">Cancelar</button>
+                                <button class="btn btn-primary" onclick="window.projectManager.submitProjectDelivery()">Confirmar Entrega</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ABA 2: MEU PORTFÓLIO -->
+                <div class="projects-content-wrapper" id="portfolio-section" style="display: none;">
+                    <div class="portfolio-grid" id="portfolio-grid">
+                        <!-- Gerado dinamicamente via JS -->
+                    </div>
+
+                    <!-- Empty State Portfólio -->
+                    <div class="coming-soon-panel glass-panel" id="empty-state-portfolio" style="display: none;">
+                        <span class="soon-icon">🏆</span>
+                        <h2>Portfólio Vazio</h2>
+                        <p>Você ainda não concluiu nenhum projeto aplicado. Seus projetos finalizados aparecerão aqui formando seu repositório de portfólio acadêmico!</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 6. ROADMAP PAGE -->
+            <section id="page-roadmap" class="page-view">
+                <header class="page-header">
+                    <div>
+                        <h1>Roadmap Curricular</h1>
+                        <p class="subtitle">O seu mapa completo rumo à maestria em Ciência de Dados.</p>
+                    </div>
+                </header>
+
+                <div class="roadmap-timeline-wrapper">
+                    <!-- Semestre 1 -->
+                    <div class="semester-node glass-panel">
+                        <div class="semester-header">
+                            <span class="semester-badge s1">Semestre 1</span>
+                            <h2>Fundamentos de Ciência de Dados</h2>
+                            <span class="semester-progress" id="s1-progress-label">0% Concluído</span>
+                        </div>
+                        <div class="modules-list">
+                            <div class="module-card completed">
+                                <div class="module-title">
+                                    <span class="module-status-icon">✓</span>
+                                    <h4>Módulo 1: Setup da Infraestrutura</h4>
+                                </div>
+                                <p>FastAPI, Ollama integrado, ChromaDB configurado e Streaming operacional.</p>
+                            </div>
+                            <div class="module-card active">
+                                <div class="module-title">
+                                    <span class="module-status-icon">⚡</span>
+                                    <h4>Módulo 2: Interface & Painel SPA</h4>
+                                </div>
+                                <p>Construção da interface visual de alto padrão e console do mentor.</p>
+                            </div>
+                            <div class="module-card locked">
+                                <div class="module-title">
+                                    <span class="module-status-icon">🔒</span>
+                                    <h4>Módulo 3: Programação Orientada a Objetos com Python</h4>
+                                </div>
+                                <p>Classes, herança, encapsulamento e boas práticas aplicadas.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Semestre 2 -->
+                    <div class="semester-node glass-panel locked">
+                        <div class="semester-header">
+                            <span class="semester-badge s2">Semestre 2</span>
+                            <h2>Engenharia de Dados & Wrangling</h2>
+                            <span class="semester-progress">0% Concluído</span>
+                        </div>
+                        <div class="modules-list">
+                            <div class="module-card locked">
+                                <div class="module-title">
+                                    <span class="module-status-icon">🔒</span>
+                                    <h4>Módulo 1: NumPy & Manipulação de Arrays</h4>
+                                </div>
+                                <p>Álgebra linear básica, matrizes, arrays N-dimensionais de alta performance.</p>
+                            </div>
+                            <div class="module-card locked">
+                                <div class="module-title">
+                                    <span class="module-status-icon">🔒</span>
+                                    <h4>Módulo 2: Análise Exploratória com Pandas</h4>
+                                </div>
+                                <p>DataFrames, limpeza, agregação, agrupamentos e tratamento de nulos.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Semestre 3 -->
+                    <div class="semester-node glass-panel locked">
+                        <div class="semester-header">
+                            <span class="semester-badge s3">Semestre 3</span>
+                            <h2>Ciência de Dados & Modelos de ML</h2>
+                            <span class="semester-progress">0% Concluído</span>
+                        </div>
+                        <div class="modules-list">
+                            <div class="module-card locked">
+                                <div class="module-title">
+                                    <span class="module-status-icon">🔒</span>
+                                    <h4>Módulo 1: Estatística & Modelagem Linear</h4>
+                                </div>
+                                <p>Regressões lineares simples e múltiplas, testes estatísticos, hipóteses e p-valor.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Semestre 4 -->
+                    <div class="semester-node glass-panel locked">
+                        <div class="semester-header">
+                            <span class="semester-badge s4">Semestre 4</span>
+                            <h2>Engenharia de IA & Projetos Integrados</h2>
+                            <span class="semester-progress">0% Concluído</span>
+                        </div>
+                        <div class="modules-list">
+                            <div class="module-card locked">
+                                <div class="module-title">
+                                    <span class="module-status-icon">🔒</span>
+                                    <h4>Módulo 1: Deep Learning & NLP</h4>
+                                </div>
+                                <p>Modelagem de redes neurais artificiais e introdução a processamento de linguagem natural.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 7. MENTOR IA PAGE -->
+            <section id="page-mentor" class="page-view">
+                <header class="page-header">
+                    <div>
+                        <h1>Console do Mentor IA</h1>
+                        <p class="subtitle">Tire suas dúvidas, analise códigos e aprofunde seu aprendizado.</p>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:12px;">
+                        <span id="mentor-active-model-badge" class="mentor-active-model model-mentor">🧠 Mentor IA</span>
+                        <div class="mentor-model-selector">
+                            <label for="mentor-model-select">Modelo:</label>
+                            <select id="mentor-model-select" class="dropdown-select">
+                                <option value="qwen3:8b">Carregando...</option>
+                            </select>
+                        </div>
+                    </div>
+                </header>
+
+                <div class="chat-container glass-panel">
+                    <!-- Painel de contexto da aula (visível quando há aula ativa) -->
+                    <div class="lesson-context-panel" id="mentor-lesson-context-panel">
+                        <span>📖</span>
+                        <span id="mentor-lesson-context-label">Contexto da aula ativo</span>
+                        <button class="btn-clear-context" onclick="window.adsuApp.clearLessonContext()" title="Limpar contexto">✕</button>
+                    </div>
+
+                    <!-- Barra de meta e botão nova conversa -->
+                    <div class="chat-meta-bar">
+                        <div class="chat-meta-info">
+                            <span id="chat-msg-count">0 mensagens</span>
+                        </div>
+                        <button class="btn-new-chat" onclick="window.adsuApp.newConversation()">🗑️ Nova Conversa</button>
+                    </div>
+
+                    <div class="chat-history" id="chat-history-container">
+                        <!-- Mensagem Inicial do Mentor -->
+                        <div class="chat-bubble mentor-bubble">
+                            <div class="bubble-header">
+                                <span class="bubble-avatar">🧠</span>
+                                <span class="bubble-author">Mentor IA</span>
+                            </div>
+                            <div class="bubble-content">
+                                <p>Olá! Eu sou o seu Mentor IA de Ciência de Dados. Estou aqui para te guiar nas suas aulas, explicar conceitos complexos com analogias simples e te ajudar na implementação de código.</p>
+                                <p>Sobre o que você gostaria de aprender hoje?</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Ações rápidas -->
+                    <div class="quick-actions-bar">
+                        <button class="quick-action-chip" onclick="window.adsuApp.quickAction('Explique com uma analogia do cotidiano')">📖 Explique com analogia</button>
+                        <button class="quick-action-chip" onclick="window.adsuApp.quickAction('Mostre um exemplo de código Python comentado')">💻 Exemplo de código</button>
+                        <button class="quick-action-chip" onclick="window.adsuApp.quickAction('Simplifique mais, explique como se eu tivesse começando do zero')">🔄 Simplifique mais</button>
+                        <button class="quick-action-chip" onclick="window.adsuApp.quickAction('Crie um exercício prático para eu testar esse conceito')">📊 Crie um exercício</button>
+                        <button class="quick-action-chip" onclick="window.adsuApp.quickAction('O que devo estudar depois desse tópico?')">➡️ O que estudar depois?</button>
+                    </div>
+
+                    <div class="chat-input-area">
+                        <form id="chat-submit-form" class="chat-form">
+                            <textarea id="chat-input-text" placeholder="Pergunte sobre regressão linear, pandas, ou envie um código com erro..." required></textarea>
+                            <button type="submit" class="btn btn-primary btn-send" id="chat-btn-send">
+                                <span class="btn-icon">🚀</span>
+                                <span class="btn-text">Enviar</span>
+                            </button>
+                        </form>
+                        <div class="char-counter" id="char-counter">0 / 2000</div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal: Aulas Concluídas (Oculto por padrão) -->
+    <div class="submit-project-overlay" id="completed-lessons-modal" style="display: none;">
+        <div class="submit-project-form-container glass-panel" style="max-width: 600px;">
+            <div class="form-header">
+                <h3>📖 Aulas Concluídas</h3>
+                <button class="btn-close-modal" onclick="document.getElementById('completed-lessons-modal').style.display = 'none';">✕</button>
+            </div>
+            <div class="form-body" style="max-height: 400px; overflow-y: auto; padding: 20px;">
+                <div id="completed-lessons-list" class="completed-lessons-list">
+                    <!-- Dinamicamente preenchido -->
+                </div>
+            </div>
+            <div class="form-footer">
+                <button class="btn btn-secondary" onclick="document.getElementById('completed-lessons-modal').style.display = 'none';">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Script -->
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

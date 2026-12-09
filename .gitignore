@@ -1,0 +1,25 @@
+# Segredos
+.env
+*.key
+*.pem
+
+# Ambiente virtual
+venv/
+.venv/
+
+# Dados locais (SQLite + ChromaDB)
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Cache / build
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Ferramentas locais de agentes (não fazem parte do ADSU)
+.agents/
+skills-lock.json
