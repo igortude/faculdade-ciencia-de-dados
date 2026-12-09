@@ -196,62 +196,91 @@ def build_topic_prompt(topic: str) -> str:
 # Tópicos sugeridos por semestre (catálogo inicial)
 # ---------------------------------------------------------------------------
 
+# Ordem de estudo — revisitada em 12/2026.
+#
+# Princípios (ver docs/CURRICULO.md):
+#   1. Produtividade primeiro: em 10 aulas ele já lê um CSV, limpa e faz um gráfico.
+#   2. Matemática just-in-time: cada conceito entra imediatamente antes da técnica
+#      que precisa dele — nunca como um "semestre de matemática" isolado.
+#   3. Mercado primeiro no 1º ano: Python, Excel, SQL, Git, inglês e estatística
+#      descritiva antes de OOP, recursão, SVM ou Big Data.
+#   4. Espiral: Pandas → SQL → ML revisitam os mesmos conceitos com mais profundidade.
+#   5. Cada semestre termina em um projeto entregável (portfólio).
 SUGGESTED_TOPICS: dict[int, list[dict]] = {
+    # 1º semestre — "analista funcional": consegue pegar dados brutos e responder
+    # uma pergunta com número e gráfico.
     1: [
-        {"topic": "Variáveis e Tipos de Dados em Python", "module": 1, "icon": "🐍"},
+        {"topic": "Variáveis, Tipos de Dados e Operações em Python", "module": 1, "icon": "🐍"},
         {"topic": "Listas, Dicionários e Tuplas em Python", "module": 1, "icon": "📋"},
-        {"topic": "Estruturas de Controle: Condicionais e Loops em Python", "module": 1, "icon": "🔄"},
+        {"topic": "Condicionais, Loops e Comprehensions em Python", "module": 1, "icon": "🔄"},
         {"topic": "Funções, Módulos e Escopo em Python", "module": 1, "icon": "⚙️"},
-        {"topic": "Programação Orientada a Objetos com Python", "module": 2, "icon": "🏗️"},
-        {"topic": "Estruturas de Dados Fundamentais (Pilhas, Filas e Recursão)", "module": 2, "icon": "🌳"},
-        {"topic": "Algoritmos de Ordenação, Busca e Complexidade Big-O", "module": 2, "icon": "⚡"},
-        {"topic": "Terminal, Git/GitHub e Organização de Projetos", "module": 3, "icon": "💻"},
-        {"topic": "Manipulação de Arquivos e Formatos de Dados (JSON, CSV, XML)", "module": 3, "icon": "📄"},
-        {"topic": "Introdução ao NumPy — Arrays e Operações Vetoriais", "module": 3, "icon": "🔢"},
-        {"topic": "Visualização de Dados com Matplotlib", "module": 4, "icon": "📊"},
+        {"topic": "Leitura de Erros e Depuração de Código", "module": 1, "icon": "🐛"},
+        {"topic": "Terminal, Git/GitHub e Organização de Projetos", "module": 2, "icon": "💻"},
+        {"topic": "Manipulação de Arquivos e Formatos de Dados (CSV, JSON)", "module": 2, "icon": "📄"},
+        {"topic": "Excel e Planilhas para Análise de Dados", "module": 2, "icon": "📗"},
+        {"topic": "Do Excel ao Pandas: Primeiros DataFrames", "module": 2, "icon": "🐼"},
+        {"topic": "Estatística Descritiva Aplicada a Dados Reais", "module": 2, "icon": "📈"},
+        {"topic": "Visualização de Dados com Matplotlib", "module": 3, "icon": "📊"},
+        {"topic": "Inglês Técnico e Leitura de Documentação", "module": 3, "icon": "🌍"},
+        {"topic": "Bancos de Dados Relacionais: Tabelas, Chaves e Normalização", "module": 3, "icon": "🗺️"},
+        {"topic": "SQL Básico: SELECT, WHERE, ORDER BY e GROUP BY", "module": 4, "icon": "🗄️"},
+        {"topic": "SQL Intermediário: JOINs, Subqueries e Agregações", "module": 4, "icon": "🔑"},
+        {"topic": "Projeto 1: Do CSV ao Insight (análise exploratória completa)", "module": 4, "icon": "🏁"},
     ],
+    # 2º semestre — "analista que decide": análise profunda, estatística
+    # inferencial e a matemática que o pandas esconde.
     2: [
-        {"topic": "Análise Exploratória e Manipulação com Pandas", "module": 1, "icon": "🐼"},
-        {"topic": "Limpeza, Tratamento e Pré-processamento de Dados", "module": 1, "icon": "🧹"},
+        {"topic": "Pandas: Indexação, Filtros e Transformações", "module": 1, "icon": "🐼"},
+        {"topic": "Limpeza e Tratamento de Dados (nulos, tipos e duplicatas)", "module": 1, "icon": "🧹"},
         {"topic": "Consolidação de Dados: Merge, Join e Concatenação com Pandas", "module": 1, "icon": "🔗"},
-        {"topic": "Geometria Analítica e Álgebra Vetorial para Ciência de Dados", "module": 2, "icon": "📐"},
-        {"topic": "Fundamentos de Álgebra Linear: Sistemas Lineares, Matrizes e Autovalores", "module": 2, "icon": "📏"},
-        {"topic": "Teoria de Probabilidade e Variáveis Aleatórias", "module": 2, "icon": "🎲"},
-        {"topic": "Estatística Descritiva e Medidas de Tendência Central/Dispersão", "module": 2, "icon": "📈"},
-        {"topic": "Modelagem de Dados Relacional: Entidades, Relacionamentos e Normalização", "module": 3, "icon": "🗺️"},
-        {"topic": "SQL para Análise de Dados: Consultas, Filtros e Agrupamentos", "module": 3, "icon": "🗄️"},
-        {"topic": "SQL Avançado: Joins complexos, Subqueries e Window Functions", "module": 3, "icon": "🔑"},
-        {"topic": "Bancos de Dados NoSQL: Documentos (MongoDB) e Chave-Valor (Redis)", "module": 3, "icon": "🗃️"},
-        {"topic": "Pipelines de Dados e ETL local com Python", "module": 4, "icon": "🔄"},
-        {"topic": "Banco de Dados em Nuvem e modern data warehouses (BigQuery/Snowflake)", "module": 4, "icon": "☁️"},
-    ],
-    3: [
-        {"topic": "Estatística Inferencial: Amostragem e Estimação de Parâmetros", "module": 1, "icon": "🎯"},
-        {"topic": "Estatística Inferencial: Testes de Hipótese e p-valor", "module": 1, "icon": "📊"},
-        {"topic": "Cálculo Diferencial para Aprendizado de Máquina: Derivadas e Otimização", "module": 2, "icon": "📉"},
-        {"topic": "Regressão Linear Simples e Múltipla", "module": 2, "icon": "📈"},
-        {"topic": "Regressão Logística para Problemas de Classificação", "module": 2, "icon": "🎯"},
-        {"topic": "Algoritmos Baseados em Árvores: Árvores de Decisão e Random Forest", "module": 2, "icon": "🌳"},
-        {"topic": "Support Vector Machines (SVM) e Algoritmos de Fronteira", "module": 2, "icon": "✂️"},
-        {"topic": "Feature Engineering: Transformação, Escalonamento e Codificação de Variáveis", "module": 3, "icon": "⚗️"},
-        {"topic": "Validação Cruzada, Ajuste de Hiperparâmetros e Métricas de Avaliação", "module": 3, "icon": "✅"},
-        {"topic": "Redução de Dimensionalidade (PCA e t-SNE)", "module": 3, "icon": "🔍"},
-        {"topic": "Clustering com K-Means e Algoritmos de Densidade (DBSCAN)", "module": 4, "icon": "🫧"},
-        {"topic": "Visualização Científica de Dados Avançada com Seaborn", "module": 4, "icon": "🎨"},
+        {"topic": "Agrupamentos e Tabelas Dinâmicas com Pandas", "module": 1, "icon": "📋"},
+        {"topic": "Programação Orientada a Objetos Aplicada a Dados", "module": 1, "icon": "🏗️"},
+        {"topic": "Probabilidade e Distribuições: intuição antes da fórmula", "module": 2, "icon": "🎲"},
+        {"topic": "Amostragem e Teorema Central do Limite", "module": 2, "icon": "🎯"},
+        {"topic": "Intervalos de Confiança", "module": 2, "icon": "📏"},
+        {"topic": "Testes de Hipótese e p-valor (e quando eles enganam)", "module": 2, "icon": "✅"},
+        {"topic": "Correlação, Causalidade e Vieses de Análise", "module": 2, "icon": "🔍"},
+        {"topic": "Álgebra Linear para Dados: Vetores e Matrizes", "module": 3, "icon": "📐"},
+        {"topic": "NumPy: Arrays e Operações Vetoriais", "module": 3, "icon": "🔢"},
+        {"topic": "Performance e Complexidade: por que vetorizar é mais rápido", "module": 3, "icon": "⚡"},
+        {"topic": "Introdução ao Cálculo: Derivadas e Otimização", "module": 3, "icon": "📉"},
+        {"topic": "Dashboards Interativos com Plotly e Streamlit", "module": 4, "icon": "📟"},
         {"topic": "Storytelling com Dados e Apresentação de Insights", "module": 4, "icon": "🗣️"},
+        {"topic": "Projeto 2: Análise com Hipótese e Dashboard ", "module": 4, "icon": "🏁"},
     ],
+    # 3º semestre — "machine learning que resolve problema": um modelo
+    # entendido a fundo antes de virar colecionador de algoritmos.
+    3: [
+        {"topic": "O que é Machine Learning e por que modelos falham", "module": 1, "icon": "🤖"},
+        {"topic": "Preparação de Dados para ML: treino, teste e vazamento de dados", "module": 1, "icon": "🧪"},
+        {"topic": "Regressão Linear: a reta, o erro e a interpretação", "module": 1, "icon": "📈"},
+        {"topic": "Métricas de Regressão: MAE, RMSE e R²", "module": 1, "icon": "📐"},
+        {"topic": "Regressão Logística e Probabilidade de Classe", "module": 2, "icon": "🎯"},
+        {"topic": "Métricas de Classificação: matriz de confusão, precisão, recall e AUC", "module": 2, "icon": "📊"},
+        {"topic": "Árvores de Decisão e Random Forest", "module": 2, "icon": "🌳"},
+        {"topic": "Feature Engineering e Seleção de Variáveis", "module": 2, "icon": "⚙️"},
+        {"topic": "K-Means e Segmentação de Clientes", "module": 3, "icon": "🫧"},
+        {"topic": "PCA e Redução de Dimensionalidade", "module": 3, "icon": "🔍"},
+        {"topic": "Validação Cruzada e Ajuste de Hiperparâmetros", "module": 3, "icon": "🧭"},
+        {"topic": "Viés, Variância e Ética em Modelos (LGPD aplicada)", "module": 3, "icon": "⚖️"},
+        {"topic": "Do Modelo ao Produto: API de predição com FastAPI", "module": 4, "icon": "🚀"},
+        {"topic": "Projeto 3: Modelo de Churn de Ponta a Ponta ", "module": 4, "icon": "🏁"},
+    ],
+    # 4º semestre — "dados em escala + IA moderna + empregabilidade".
     4: [
-        {"topic": "Introdução a Redes Neurais Artificiais e Retropropagação", "module": 1, "icon": "🧠"},
-        {"topic": "Redes Neurais com TensorFlow e Keras", "module": 1, "icon": "🏗️"},
-        {"topic": "Processamento de Imagens: Redes Neurais Convolucionais (CNNs)", "module": 1, "icon": "👁️"},
-        {"topic": "Processamento de Linguagem Natural (NLP) Clássico e Vetorização de Texto", "module": 2, "icon": "💬"},
-        {"topic": "Modelos de Linguagem baseados em Transformers e RAG (Retrieval-Augmented Generation)", "module": 2, "icon": "🤖"},
-        {"topic": "Sistemas de Recomendação e Filtragem Colaborativa", "module": 2, "icon": "⭐"},
-        {"topic": "Arquitetura de Dados Moderna: Data Lakes, Data Warehouses e Lakehouses", "module": 3, "icon": "🏛️"},
-        {"topic": "Processamento de Big Data em Larga Escala (Introdução ao PySpark)", "module": 3, "icon": "🔥"},
-        {"topic": "Orquestração de Pipelines de Dados com Apache Airflow", "module": 3, "icon": "⏰"},
-        {"topic": "Deploy de Modelos de ML com APIs em FastAPI", "module": 4, "icon": "🚀"},
-        {"topic": "MLOps: Versionamento, Monitoramento e Deriva de Modelos em Produção", "module": 4, "icon": "🏭"},
-        {"topic": "Ética em Inteligência Artificial, Governança de Dados e LGPD", "module": 4, "icon": "⚖️"},
+        {"topic": "Redes Neurais: neurônio, camadas e retropropagação", "module": 1, "icon": "🧠"},
+        {"topic": "Redes Neurais com PyTorch", "module": 1, "icon": "🏗️"},
+        {"topic": "Visão Computacional com CNNs", "module": 1, "icon": "👁️"},
+        {"topic": "NLP: transformando texto em números", "module": 2, "icon": "💬"},
+        {"topic": "Transformers e LLMs: como funcionam e como usar", "module": 2, "icon": "🤖"},
+        {"topic": "RAG: conectando LLMs aos seus próprios dados", "module": 2, "icon": "📚"},
+        {"topic": "Uso Responsável de IA Generativa: alucinação, custo e privacidade", "module": 2, "icon": "🛡️"},
+        {"topic": "Arquitetura de Dados: Data Lake, Warehouse e Lakehouse", "module": 3, "icon": "🏛️"},
+        {"topic": "Cloud para Data Science: BigQuery, Snowflake e AWS/GCP", "module": 3, "icon": "☁️"},
+        {"topic": "Pipelines de Dados e ETL com Python", "module": 3, "icon": "🔄"},
+        {"topic": "Orquestração e Big Data: Airflow e PySpark (introdução)", "module": 3, "icon": "🔥"},
+        {"topic": "MLOps: Deploy, Monitoramento e Deriva de Modelos", "module": 4, "icon": "🏭"},
+        {"topic": "Portfólio, GitHub e Currículo para Vagas de Dados", "module": 4, "icon": "🎓"},
+        {"topic": "Projeto Final: Portfólio Completo e Apresentação", "module": 4, "icon": "🏁"},
     ],
 }

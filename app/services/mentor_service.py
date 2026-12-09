@@ -215,8 +215,19 @@ async def stream_mentor_response(
         except Exception:
             pass  # Pesquisa web é best-effort
 
-    # Contexto permanente por último: é o que mais pesa no comportamento.
-    system_prompt = f"{system_prompt}\n\n{build_mentor_context(lesson_context)}"
+    # Primeira mensagem do curso tem prompt próprio, curto: a grade completa
+    # fazia o modelo despejar aula em vez de propor o exercício de diagnóstico.
+    directiva_inicial = _start_directive(message, lesson_context)
+
+    if directiva_inicial:
+        system_prompt = (
+            "Você é o Mentor IA da ADSU, professor particular de Ciência de Dados.\n"
+            "Responda em português do Brasil, em texto puro, sem cabeçalhos markdown.\n\n"
+            f"{build_mentor_context(lesson_context, compact=True)}"
+        )
+    else:
+        # Contexto permanente por último: é o que mais pesa no comportamento.
+        system_prompt = f"{system_prompt}\n\n{build_mentor_context(lesson_context)}"
 
     if notas:
         system_prompt += (
@@ -234,7 +245,7 @@ async def stream_mentor_response(
         )
 
     # Última coisa do prompt: o que fazer nesta mensagem específica.
-    system_prompt += _start_directive(message, lesson_context)
+    system_prompt += directiva_inicial
 
     # Salva a mensagem do aluno no ChromaDB para contexto futuro
     try:

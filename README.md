@@ -81,6 +81,7 @@ app/
   services/           # mentor, LLM, memória, aulas, quizzes, projetos
   static/             # front-end
 docs/VISAO-PRODUTO.md # visão completa do produto
+docs/CURRICULO.md     # por que a ordem do curso é esta
 DEPLOY.md             # deploy com systemd
 main.py               # entrada
 ```

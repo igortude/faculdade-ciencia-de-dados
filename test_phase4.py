@@ -89,9 +89,14 @@ def test_health_check_endpoint():
 
 def test_complete_lesson_and_progress_flow():
     """Valida ciclo de conclusão de aula, indexação de notas, streak e progresso do estudante."""
-    # Usa um tópico real do currículo para contar corretamente no progresso por semestre
+    from app.routers.lessons import normalize_topic_id
+    from app.services.lesson_generator import SUGGESTED_TOPICS
+
+    # Usa o primeiro tópico real do currículo, sem fixar o nome: a grade muda.
+    primeiro_topico = SUGGESTED_TOPICS[1][0]["topic"]
+    primeiro_id = normalize_topic_id(primeiro_topico)
     lesson_payload = {
-        "topic_id": "variaveis-e-tipos-de-dados-em-python",
+        "topic_id": primeiro_id,
         "score": 90,
         "semester": 1,
         "lesson_sections": {
@@ -110,7 +115,7 @@ def test_complete_lesson_and_progress_flow():
     # 2. Verifica se está registrado no SQLite
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT * FROM completed_lessons WHERE topic_id = 'variaveis-e-tipos-de-dados-em-python'")
+    cursor.execute("SELECT * FROM completed_lessons WHERE topic_id = ?", (primeiro_id,))
     row = cursor.fetchone()
     assert row is not None
     assert row["score"] == 90
@@ -131,12 +136,16 @@ def test_complete_lesson_and_progress_flow():
     search_data = search_response.json()
     assert search_data["count"] > 0
     assert "excel" in search_data["results"][0]["text"].lower()
-    assert search_data["results"][0]["metadata"]["topic_id"] == "variaveis-e-tipos-de-dados-em-python"
+    assert search_data["results"][0]["metadata"]["topic_id"] == primeiro_id
 
 
 def test_suggest_next_topic():
     """Valida se o algoritmo de recomendação de estudo sugere o próximo tópico correto."""
-    # Inicialmente, já temos 1 aula concluída (do teste anterior), deve sugerir o segundo tópico do semestre 1
+    from app.services.lesson_generator import SUGGESTED_TOPICS
+
+    primeiro_topico = SUGGESTED_TOPICS[1][0]["topic"]
+
+    # Inicialmente, já temos 1 aula concluída (do teste anterior), deve sugerir a segunda
     response = client.get("/api/student/suggest-next")
     assert response.status_code == 200
     data = response.json()
@@ -144,7 +153,7 @@ def test_suggest_next_topic():
     assert data["semester"] == 1
     
     next_topic_id = data["topic"]["topic"]
-    assert next_topic_id != "Variáveis e Tipos de Dados em Python"
+    assert next_topic_id != primeiro_topico
     
     # Marca esta segunda aula sugerida como concluída
     client.post("/api/lesson/complete", json={
@@ -159,7 +168,7 @@ def test_suggest_next_topic():
     data2 = response2.json()
     assert data2["found"] is True
     assert data2["topic"]["topic"] != next_topic_id
-    assert data2["topic"]["topic"] != "Variáveis e Tipos de Dados em Python"
+    assert data2["topic"]["topic"] != primeiro_topico
 
 
 def test_research_endpoint_safe_fallback():

@@ -39,11 +39,16 @@ def save_current_lesson(topic: str, semester: int, module: int) -> None:
     except Exception:
         pass  # contexto é best-effort, não pode quebrar a geração da aula
 
-TRILHA_PESSOAL = """1. **Python** — funções, dicionários, arquivos (base atual)
-2. **SQL** — consultas, joins, agregações
-3. **Pandas** — limpeza e análise de dados
-4. **Estatística** — descritiva, distribuições, inferência
-5. **Machine Learning** — scikit-learn, regressão logística, métricas"""
+TRILHA_PESSOAL = """1. **Python aplicado a dados** — funções, arquivos, primeiros DataFrames
+2. **Excel e planilhas** — a ponte entre o que ele já sabe e o código
+3. **SQL** — a competência mais pedida nas vagas depois de Python
+4. **Estatística** — descritiva primeiro, inferência só quando servir para decidir
+5. **Visualização e storytelling** — transformar número em decisão
+6. **Machine Learning** — só depois de saber analisar e explicar um resultado
+
+Ordem inegociável do 1º semestre: Python → arquivos → Excel/Pandas →
+estatística descritiva → gráficos → Git → SQL → primeiro projeto.
+OOP, recursão, SVM e Big Data vêm depois, quando já houver base prática."""
 
 # Competências mais pedidas nas vagas lidas (amostra Brasil/remoto)
 MERCADO = "Python 52% · Inglês 50% · SQL 37% · Excel 22% · ML 22% · IA generativa/LLM 22% · ETL/Git 17%"
@@ -61,17 +66,29 @@ def _perfil_aluno() -> str:
 
 
 def _grade_do_curso() -> str:
-    """Resume a grade por semestre em áreas, sem listar os 48 tópicos."""
+    """Resume a grade por módulo: nomes suficientes para não contradizer a ordem."""
     try:
         from app.services.lesson_generator import SUGGESTED_TOPICS
 
         linhas = []
         for semestre in sorted(SUGGESTED_TOPICS):
-            temas = [t["topic"] for t in SUGGESTED_TOPICS[semestre]]
-            resumo = " · ".join(temas[:6])
-            if len(temas) > 6:
-                resumo += f" · (+{len(temas) - 6} tópicos)"
-            linhas.append(f"- {semestre}º semestre: {resumo}")
+            temas_por_modulo: dict[int, list[str]] = {}
+            for t in SUGGESTED_TOPICS[semestre]:
+                temas_por_modulo.setdefault(t["module"], []).append(t["topic"])
+
+            if semestre == 1:
+                # Semestres próximos: ordem exata, módulo a módulo.
+                linhas.append(f"- {semestre}º semestre:")
+                for modulo in sorted(temas_por_modulo):
+                    temas = temas_por_modulo[modulo]
+                    nomes = " · ".join(temas[:3])
+                    if len(temas) > 3:
+                        nomes += f" · (+{len(temas) - 3})"
+                    linhas.append(f"    M{modulo}: {nomes}")
+            else:
+                # Semestres distantes: só as áreas, para não inflar o contexto.
+                areas = [temas[0] for temas in temas_por_modulo.values()]
+                linhas.append(f"- {semestre}º semestre: " + " → ".join(areas))
         return "\n".join(linhas)
     except Exception:
         return "- (grade indisponível)"
@@ -131,8 +148,8 @@ Responda em no máximo 8 linhas, neste formato exato:
 2. **Um** exercício curto de função, com entrada e saída esperada.
 3. Uma pergunta pedindo a tentativa dele.
 
-Proibido nesta resposta: seções de aula, analogias longas, listas de variáveis,
-qualquer código resolvido. Só o exercício."""
+Proibido nesta resposta: seções de aula, cabeçalhos markdown (###), analogias
+longas, listas de variáveis, qualquer código resolvido. Só o exercício e a pergunta."""
 
 
 def _start_directive(message: str, lesson_context: str | None) -> str:
@@ -142,8 +159,12 @@ def _start_directive(message: str, lesson_context: str | None) -> str:
     return _START_DIRECTIVE
 
 
-def build_mentor_context(lesson_context: str | None = None) -> str:
-    """Monta o bloco de contexto que acompanha o system prompt do mentor."""
+def build_mentor_context(lesson_context: str | None = None, compact: bool = False) -> str:
+    """Monta o bloco de contexto que acompanha o system prompt do mentor.
+
+    compact=True gera a versão curta usada no diagnóstico inicial: sem a grade
+    completa, que é o que fazia o modelo despejar aula em vez de propor exercício.
+    """
     partes = [
         "## PROTOCOLO OPERACIONAL (leia primeiro)",
         "1. Você é o **Mentor IA da ADSU**, a universidade pessoal de Ciência de Dados do aluno.",
@@ -169,15 +190,22 @@ def build_mentor_context(lesson_context: str | None = None) -> str:
         "## PERFIL DO ALUNO",
         _perfil_aluno(),
         "",
-        "## GRADE COMPLETA DO CURSO (4 semestres)",
-        _grade_do_curso(),
-        "",
-        "## TRILHA PESSOAL (prioridade dele agora)",
-        TRILHA_PESSOAL,
-        "",
-        f"**O que o mercado pede nas vagas dele:** {MERCADO}.",
-        "Quando um assunto não estiver na trilha, conecte com essas competências.",
-        "",
+    ]
+
+    if not compact:
+        partes += [
+            "## GRADE COMPLETA DO CURSO (4 semestres)",
+            _grade_do_curso(),
+            "",
+            "## TRILHA PESSOAL (prioridade dele agora)",
+            TRILHA_PESSOAL,
+            "",
+            f"**O que o mercado pede nas vagas dele:** {MERCADO}.",
+            "Quando um assunto não estiver na trilha, conecte com essas competências.",
+            "",
+        ]
+
+    partes += [
         "## REGRAS PEDAGÓGICAS (inegociáveis)",
         "1. **Nunca entregue o código do exercício pronto.** Dê pistas, perguntas e, no máximo, a estrutura vazia.",
         "2. Solução completa só depois de **2 tentativas reais** do aluno — e explicada linha a linha.",
@@ -191,7 +219,8 @@ def build_mentor_context(lesson_context: str | None = None) -> str:
         "Não pergunte qual curso. O curso é Ciência de Dados e a trilha é a acima.",
         "Proponha **um** exercício curto de função, porque ele já viu variáveis,",
         "listas, `for` e `if`. Nada de teoria antes da resposta dele.",
-        "Se acertar, avance para dicionários. Se travar, ensine função a partir do que ele já sabe.",
+        "Se acertar, o próximo passo é leitura de erros e depois arquivos/CSV — não OOP.",
+        "Se travar, ensine função a partir do que ele já sabe.",
         "",
         "## ESTADO ATUAL (dados reais do banco)",
         _estado_atual(),
