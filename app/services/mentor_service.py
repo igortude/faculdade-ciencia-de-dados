@@ -11,6 +11,11 @@ from app.config import settings
 from app.services.ollama_service import stream_chat, generate_full_chat
 from app.services.memory_service import query_lessons, query_chat_history, add_chat_message
 from app.services.research_service import search_web, format_research_results, should_trigger_research
+from app.services.mentor_context import (
+    build_mentor_context,
+    save_current_lesson,
+    _start_directive,
+)
 
 # ---------------------------------------------------------------------------
 # System Prompts
@@ -163,6 +168,7 @@ async def stream_mentor_response(
     force_coder: bool = False,
     lesson_context: str | None = None,
     custom_model: str | None = None,
+    extra_system_prompt: str | None = None,
 ) -> AsyncGenerator[str, None]:
     """
     Gera resposta do Mentor em streaming.
@@ -173,6 +179,7 @@ async def stream_mentor_response(
         force_coder: Força o modelo de código
         lesson_context: Contexto da aula atual (injeta no system prompt)
         custom_model: Modelo do mentor customizado
+        extra_system_prompt: Instrução adicional vinda do cliente (opcional)
 
     Yields:
         Tokens SSE: "data: <token>\n\n"
@@ -180,28 +187,18 @@ async def stream_mentor_response(
     """
     model, system_prompt = get_mentor_model(message, force_coder=force_coder, custom_model=custom_model)
 
-    # Injeta contexto da aula no system prompt se disponível
-    if lesson_context:
-        system_prompt = (
-            f"{system_prompt}\n\n"
-            f"**Contexto da aula atual do aluno:**\n{lesson_context}\n\n"
-            "Use este contexto para personalizar suas respostas a esta sessão de estudo."
-        )
-
     # ---------------------------------------------------------------------------
     # RAG: Busca semântica em notas de aulas anteriores (ChromaDB)
+    # Vai ANTES do contexto permanente: dado de referência não deve ser a última
+    # coisa do prompt, senão modelos pequenos repetem a instrução na resposta.
     # ---------------------------------------------------------------------------
+    notas = ""
     try:
         relevant_notes = query_lessons(query_text=message, n_results=2)
         if relevant_notes:
-            notes_text = "\n".join(
+            notas = "\n".join(
                 f"- [{n['metadata'].get('section_title', 'Nota')}] {n['text'][:300]}"
                 for n in relevant_notes
-            )
-            system_prompt = (
-                f"{system_prompt}\n\n"
-                f"**Notas de Aula Relevantes (Estudos Anteriores do Aluno):**\n{notes_text}\n\n"
-                "Lembre-se disso ao responder para manter a consistência com o que já foi ensinado."
             )
     except Exception:
         pass  # RAG é best-effort, não deve quebrar o chat
@@ -209,18 +206,35 @@ async def stream_mentor_response(
     # ---------------------------------------------------------------------------
     # Pesquisa Web (Tavily) — ativa quando a pergunta demanda dados frescos
     # ---------------------------------------------------------------------------
+    pesquisa = ""
     if should_trigger_research(message):
         try:
             web_results = await search_web(query=message, max_results=2)
             if web_results:
-                formatted = format_research_results(web_results)
-                system_prompt = (
-                    f"{system_prompt}\n\n"
-                    f"{formatted}\n\n"
-                    "Utilize essas informações frescas para dar uma resposta tecnicamente impecável."
-                )
+                pesquisa = format_research_results(web_results)
         except Exception:
             pass  # Pesquisa web é best-effort
+
+    # Contexto permanente por último: é o que mais pesa no comportamento.
+    system_prompt = f"{system_prompt}\n\n{build_mentor_context(lesson_context)}"
+
+    if notas:
+        system_prompt += (
+            "\n\n<notas_de_aulas_anteriores>\n"
+            f"{notas}\n"
+            "</notas_de_aulas_anteriores>"
+        )
+    if pesquisa:
+        system_prompt += f"\n\n<pesquisa_web>\n{pesquisa}\n</pesquisa_web>"
+
+    if extra_system_prompt:
+        system_prompt = (
+            f"{system_prompt}\n\n"
+            f"## INSTRUÇÃO ADICIONAL DO CLIENTE\n{extra_system_prompt}"
+        )
+
+    # Última coisa do prompt: o que fazer nesta mensagem específica.
+    system_prompt += _start_directive(message, lesson_context)
 
     # Salva a mensagem do aluno no ChromaDB para contexto futuro
     try:
@@ -266,6 +280,11 @@ async def generate_lesson_stream(
         lesson_prompt = build_lesson_prompt(topic, semester, module, lesson_type)
 
     model, system_prompt = get_mentor_model(topic, force_coder=force_coder, custom_model=custom_model)
+
+    # Personaliza a aula com o perfil do aluno e registra a aula aberta,
+    # para o chat seguinte já saber o contexto sem ele explicar nada.
+    save_current_lesson(topic, semester, module)
+    system_prompt = f"{system_prompt}\n\n{build_mentor_context()}"
 
     async for token in stream_chat(
         message=lesson_prompt,

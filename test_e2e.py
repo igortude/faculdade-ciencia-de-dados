@@ -44,12 +44,20 @@ def test_e2e():
         models_data = resp.json()
         
         from app.config import settings
-        assert models_data["default_mentor"] == settings.MENTOR_MODEL, f"Wrong default mentor: {models_data}"
+        esperado = (
+            settings.ARENA_MODEL
+            if (settings.USE_ARENA_AI and settings.ARENA_API_KEY)
+            else settings.MENTOR_MODEL
+        )
+        assert models_data["default_mentor"] == esperado, f"Wrong default mentor: {models_data['default_mentor']}"
         assert models_data["default_coder"] == settings.CODER_MODEL, f"Wrong default coder: {models_data}"
         
         models_list = [m["name"] for m in models_data["models"]]
         print(f"Installed models: {models_list}")
         assert settings.MENTOR_MODEL in models_list, f"{settings.MENTOR_MODEL} is not installed in Ollama!"
+        # Os routers da Arena devem estar disponíveis e marcados como recomendados
+        recomendados = [m["name"] for m in models_data["models"] if m.get("recommended")]
+        assert "coding-router-preview" in recomendados, f"Router ausente: {recomendados}"
         print("✅ T2 Models check passed successfully!")
         
         # Test 3: Chat SSE Streaming

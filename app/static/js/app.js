@@ -1284,10 +1284,16 @@ class AdsuApp {
             const data = await response.json();
             select.innerHTML = '';
             
-            const savedModel = localStorage.getItem('adsu_selected_mentor_model') || data.default_mentor;
-            if (savedModel) {
+            // Versão da preferência: quando muda o padrão recomendado, a escolha
+            // antiga salva no navegador é descartada uma vez.
+            const PREF_VERSION = '2';
+            let savedModel = localStorage.getItem('adsu_selected_mentor_model');
+            if (localStorage.getItem('adsu_model_pref_version') !== PREF_VERSION) {
+                savedModel = data.default_mentor;
+                localStorage.setItem('adsu_model_pref_version', PREF_VERSION);
                 localStorage.setItem('adsu_selected_mentor_model', savedModel);
             }
+            savedModel = savedModel || data.default_mentor;
 
             // Agrupa por provedor: routers Arena primeiro, depois demais Arena, depois Ollama
             const routers = data.models.filter(m => m.provider === 'arena' && m.recommended);

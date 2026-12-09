@@ -28,3 +28,9 @@ skills-lock.json
 .env.bak*
 .env.*
 *.bak
+
+# Dossiê pessoal do aluno (não versionar: o repo pode ficar público)
+app/context/student_profile.md
+
+# Briefing pessoal de estudo (não versionar)
+ESTUDO-BRIEFING.md
