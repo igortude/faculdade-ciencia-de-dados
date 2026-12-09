@@ -1288,16 +1288,32 @@ class AdsuApp {
             if (savedModel) {
                 localStorage.setItem('adsu_selected_mentor_model', savedModel);
             }
-            
-            data.models.forEach(model => {
-                const opt = document.createElement('option');
-                opt.value = model.name;
-                opt.innerText = model.label || model.name;
-                if (model.name === savedModel) {
-                    opt.selected = true;
-                }
-                select.appendChild(opt);
-            });
+
+            // Agrupa por provedor: routers Arena primeiro, depois demais Arena, depois Ollama
+            const routers = data.models.filter(m => m.provider === 'arena' && m.recommended);
+            const arenaRest = data.models.filter(m => m.provider === 'arena' && !m.recommended);
+            const localModels = data.models.filter(m => m.provider === 'ollama');
+
+            const addGroup = (title, items) => {
+                if (!items.length) return;
+                const group = document.createElement('optgroup');
+                group.label = title;
+                items.forEach(model => {
+                    const opt = document.createElement('option');
+                    opt.value = model.name;
+                    opt.innerText = model.recommended
+                        ? `⭐ ${model.label} — ${model.description || 'roteamento automático'}`
+                        : (model.label || model.name);
+                    opt.dataset.provider = model.provider;
+                    if (model.name === savedModel) opt.selected = true;
+                    group.appendChild(opt);
+                });
+                select.appendChild(group);
+            };
+
+            addGroup('⭐ Routers Arena (recomendado)', routers);
+            addGroup('Arena.ai — modelos', arenaRest);
+            addGroup('Ollama — local (grátis, offline)', localModels);
 
             // Persist choice on change
             select.addEventListener('change', () => {

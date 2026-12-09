@@ -8,6 +8,7 @@ from typing import AsyncGenerator
 import httpx
 
 from app.config import settings
+from app.services.model_catalog import is_arena_model, normalize_model_name
 
 
 async def list_models() -> list[dict]:
@@ -30,15 +31,19 @@ async def stream_chat(
     Envia mensagem ao Arena.ai (se selecionado) ou Ollama local,
     fazendo yield de cada token recebido no formato SSE.
     """
-    selected_model = model or (settings.ARENA_MODEL if (settings.USE_ARENA_AI and settings.ARENA_API_KEY) else settings.MENTOR_MODEL)
-
-    # Verifica se o modelo solicitado ou padrão é da Arena.ai
-    is_arena = (
-        bool(settings.ARENA_API_KEY) and (
-            settings.USE_ARENA_AI or 
-            (model and not any(ext in model for ext in [":latest", ":7b", ":8b", ":6.7b", "nomic-embed", "glm4"]))
-        )
+    selected_model = normalize_model_name(model) or (
+        settings.ARENA_MODEL if (settings.USE_ARENA_AI and settings.ARENA_API_KEY) else settings.MENTOR_MODEL
     )
+
+    # Provedor explícito: catálogo de routers + prefixo 'arena:' + heurística.
+    # Se o aluno escolheu um id da Arena mas não há chave, cai no Ollama local.
+    if model:
+        is_arena = bool(settings.ARENA_API_KEY) and is_arena_model(model)
+    else:
+        is_arena = bool(settings.USE_ARENA_AI and settings.ARENA_API_KEY)
+
+    if not is_arena and selected_model and ":" not in selected_model:
+        selected_model = settings.MENTOR_MODEL
 
     if is_arena:
         history = history or []
@@ -60,6 +65,7 @@ async def stream_chat(
             "temperature": 0.7,
         }
 
+        yielded_any = False
         try:
             async with httpx.AsyncClient(timeout=120.0) as client:
                 async with client.stream(
@@ -85,19 +91,25 @@ async def stream_chat(
                                 break
                             try:
                                 data = json.loads(data_str)
-                                token = data.get("choices", [{}])[0].get("delta", {}).get("content", "")
+                                choices = data.get("choices") or []
+                                token = choices[0].get("delta", {}).get("content", "") if choices else ""
                                 if token:
+                                    yielded_any = True
                                     token_escaped = token.replace("\n", "\\n")
                                     yield f"data: {token_escaped}\n\n"
                             except json.JSONDecodeError:
                                 continue
             return
         except Exception as e:
+            # Se já entregamos tokens, não vale reiniciar a resposta no Ollama.
+            if yielded_any:
+                yield "data: [DONE]\n\n"
+                return
             err_msg = f"[Falha Arena.ai]: {str(e)}. Redirecionando para fallback..."
             yield f"data: {err_msg}\n\n"
 
     # Fallback / Padrão: Ollama local
-    local_model = model if (model and ":" in model) else settings.MENTOR_MODEL
+    local_model = normalize_model_name(model) if (model and ":" in model) else settings.MENTOR_MODEL
     history = history or []
 
     # Configurações default de runtime do Ollama para profundidade e qualidade
@@ -159,7 +171,12 @@ async def generate_full_chat(
     Envia mensagem via Arena.ai (se ativo) ou Ollama local,
     retornando o conteúdo acumulado completo.
     """
-    if settings.USE_ARENA_AI and settings.ARENA_API_KEY:
+    use_arena = bool(settings.ARENA_API_KEY) and (
+        is_arena_model(model) if model else settings.USE_ARENA_AI
+    )
+
+    if use_arena:
+        arena_model = normalize_model_name(model) or settings.ARENA_MODEL
         history = history or []
         messages = []
         if system_prompt:
@@ -172,7 +189,7 @@ async def generate_full_chat(
             "Content-Type": "application/json",
         }
         payload = {
-            "model": settings.ARENA_MODEL,
+            "model": arena_model,
             "messages": messages,
             "stream": False,
             "temperature": 0.7,
@@ -186,9 +203,12 @@ async def generate_full_chat(
             )
             resp.raise_for_status()
             data = resp.json()
-            return data.get("choices", [{}])[0].get("message", {}).get("content", "")
+            choices = data.get("choices") or []
+            if not choices:
+                return ""
+            return choices[0].get("message", {}).get("content", "")
 
-    model = model or settings.MENTOR_MODEL
+    model = normalize_model_name(model) if (model and ":" in model) else settings.MENTOR_MODEL
     history = history or []
 
     # Configurações default de runtime do Ollama para profundidade e qualidade

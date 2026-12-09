@@ -63,3 +63,22 @@ Em vez de abrir porta na internet, usar Tailscale (rede privada) ou túnel SSH:
 ```bash
 ssh -L 8000:127.0.0.1:8000 usuario@maquina
 ```
+
+## Escolha de modelo do mentor
+
+O seletor em **Console do Mentor IA → Modelo** é montado dinamicamente por
+`GET /api/models` e agrupado em três blocos:
+
+| Grupo | Exemplos | Custo |
+|---|---|---|
+| ⭐ Routers Arena | `coding-router-preview`, `claude-coding-router-preview` | pago por token (baixo) |
+| Arena.ai — modelos | `claude-sonnet-5-5`, `gpt-6.2-sol`, `gemini-4-neon`… | pago por token |
+| Ollama — local | `qwen2.5-coder:3b`, `llama3.2:1b`… | grátis |
+
+Os dois routers **escolhem sozinhos** o modelo upstream mais adequado — é a
+opção recomendada para estudar: boa qualidade sem você precisar decidir entre
+dezenas de modelos. A escolha fica salva em `localStorage` no navegador.
+
+A decisão "Arena ou Ollama" é explícita em `app/services/model_catalog.py`
+(catálogo + prefixo `arena:`), não mais por adivinhação do nome.
+Se `ARENA_API_KEY` estiver vazia, o app ignora modelos remotos e usa o Ollama.
