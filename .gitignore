@@ -23,3 +23,8 @@ __pycache__/
 # Ferramentas locais de agentes (não fazem parte do ADSU)
 .agents/
 skills-lock.json
+
+# Backups de ambiente (contêm chaves)
+.env.bak*
+.env.*
+*.bak
