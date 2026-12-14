@@ -446,7 +446,13 @@ class LessonViewer {
             this.progressBar.classList.remove('animating');
             if (this.actionBar) this.actionBar.style.display = 'flex';
             this.titleText.innerText = topic;
-            
+
+            // Durante o streaming o painel desce sozinho; ao terminar, volta ao
+            // começo para a aula ser lida da primeira seção.
+            if (this.streamOutput && this.streamOutput.parentElement) {
+                this.streamOutput.parentElement.scrollTop = 0;
+            }
+
             // Store generated sections for later indexing on completion
             this.currentSemester = semester;
             this.lessonSections = this.parseLessonSections(accumulated);

@@ -76,6 +76,20 @@ async def recusar_outras_origens(request, call_next):
         return JSONResponse(status_code=403, content={"detail": "Origem não permitida."})
     return await call_next(request)
 
+
+@app.middleware("http")
+async def revalidar_casca_do_app(request, call_next):
+    """
+    HTML, JS e CSS mudam a cada atualização do app, mas sem Cache-Control o
+    navegador pode reutilizar a versão antiga e a interface "não atualiza".
+    `no-cache` obriga revalidar (ETag), sem impedir o cache condicional.
+    """
+    resposta = await call_next(request)
+    caminho = request.url.path
+    if caminho == "/" or caminho.startswith("/static/"):
+        resposta.headers["Cache-Control"] = "no-cache, must-revalidate"
+    return resposta
+
 # Servir arquivos estáticos no root e em /static
 static_dir = os.path.join(os.path.dirname(__file__), "app", "static")
 if not os.path.exists(static_dir):
