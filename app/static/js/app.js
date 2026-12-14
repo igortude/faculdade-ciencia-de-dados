@@ -1,5 +1,5 @@
 /**
- * ADSU — Alternative Data Science University
+ * ADSU — AI & Data Skills University
  * Core client-side JavaScript application logic, SPA router, and API integrations.
  * Phase 4: Memória & Pesquisa implementation.
  */
@@ -2207,7 +2207,7 @@ class AdsuApp {
                         <span class="bubble-author">Mentor IA</span>
                     </div>
                     <div class="bubble-content">
-                        <p>Olá! Eu sou o seu Mentor IA de Ciência de Dados. Estou aqui para te guiar nas suas aulas, explicar conceitos complexos com analogias simples e te ajudar na implementação de código.</p>
+                        <p>Olá! Eu sou o seu Mentor IA. Ensino Engenharia de IA, Ciência de Dados e inglês técnico — com analogias simples, exercício antes da resposta e código na prática.</p>
                         <p>Sobre o que você gostaria de aprender hoje?</p>
                     </div>
                 </div>

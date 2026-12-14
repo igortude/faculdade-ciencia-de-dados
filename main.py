@@ -1,5 +1,5 @@
 """
-ADSU — Alternative Data Science University
+ADSU — AI & Data Skills University
 Entry point do servidor FastAPI.
 
 Uso: python main.py
@@ -45,8 +45,8 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(
-    title="ADSU — Alternative Data Science University",
-    description="Plataforma de aprendizado pessoal de Ciência de Dados guiada por IA",
+    title="ADSU — AI & Data Skills University",
+    description="Plataforma pessoal de aprendizado em IA, dados e inglês técnico, guiada por IA",
     version="0.6.0",
     lifespan=lifespan,
 )

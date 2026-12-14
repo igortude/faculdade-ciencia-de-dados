@@ -1,5 +1,5 @@
 """
-ADSU — Alternative Data Science University
+ADSU — AI & Data Skills University
 Router de Projetos & Portfólio (Fase 6).
 """
 import logging

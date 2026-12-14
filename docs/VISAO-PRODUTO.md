@@ -1,8 +1,8 @@
-# 🎓 Alternative Data Science University (ADSU)
+# 🎓 AI & Data Skills University (ADSU)
 
 # Visão Geral
 
-Alternative Data Science University (ADSU) é uma plataforma de aprendizado contínuo guiada por Inteligência Artificial.
+AI & Data Skills University (ADSU) é uma plataforma de aprendizado contínuo guiada por Inteligência Artificial.
 
 O sistema NÃO é um chatbot.
 

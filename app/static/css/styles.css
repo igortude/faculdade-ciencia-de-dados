@@ -105,6 +105,23 @@ body {
     letter-spacing: -0.02em;
 }
 
+.logo-text-wrap {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+    min-width: 0;
+}
+
+.logo-sub {
+    font-family: 'Geist', sans-serif;
+    font-size: 10px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
 .sidebar-nav {
     padding: 20px 16px;
     display: flex;
@@ -2988,6 +3005,10 @@ body {
 }
 
 .sidebar.collapsed .logo-text {
+    display: none;
+}
+
+.sidebar.collapsed .logo-text-wrap {
     display: none;
 }
 

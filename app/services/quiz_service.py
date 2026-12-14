@@ -14,8 +14,8 @@ from app.services.database import save_flashcard
 from app.config import settings
 
 # Prompt do sistema para extração limpa de flashcards
-QUIZ_GENERATOR_SYSTEM_PROMPT = """Você é o Quiz Generator do ADSU (Alternative Data Science University).
-Sua missão é ler o conteúdo de uma aula de Ciência de Dados e gerar exatamente 2 a 3 Flashcards (Pergunta & Resposta) focados nos conceitos mais fundamentais discutidos.
+QUIZ_GENERATOR_SYSTEM_PROMPT = """Você é o Quiz Generator do ADSU (AI & Data Skills University).
+Sua missão é ler o conteúdo de uma aula e gerar exatamente 2 a 3 Flashcards (Pergunta & Resposta) focados nos conceitos mais fundamentais discutidos.
 
 Para cada flashcard, você deve produzir:
 1. Concept: O nome conceitual curto do que está sendo revisado (máximo 4 palavras).

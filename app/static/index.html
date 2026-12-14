@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ADSU — Alternative Data Science University</title>
+    <title>ADSU — AI & Data Skills University</title>
     <!-- Stylesheets -->
     <link rel="stylesheet" href="/static/css/styles.css">
     <!-- Fonts: Geist Sans & Mono -->
@@ -34,7 +34,10 @@
                     <svg class="logo-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent-primary);flex-shrink:0">
                         <path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>
                     </svg>
-                    <span class="logo-text">ADSU</span>
+                    <div class="logo-text-wrap">
+                        <span class="logo-text">ADSU</span>
+                        <span class="logo-sub">IA · Dados · Inglês</span>
+                    </div>
                 </div>
                 <button class="btn-sidebar-collapse" id="btn-sidebar-collapse" onclick="window.sidebarManager.toggle()" title="Recolher menu">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
@@ -98,8 +101,8 @@
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                     </div>
                     <div class="user-info">
-                        <p class="user-name">Cientista de Dados</p>
-                        <p class="user-role">Estudante Autônomo</p>
+                        <p class="user-name">Você</p>
+                        <p class="user-role">Estudante autônomo</p>
                     </div>
                 </div>
                 <button class="btn-onboarding" id="btn-open-onboarding" title="Abrir o guia de como começar">
@@ -667,7 +670,7 @@
                 <header class="page-header">
                     <div>
                         <h1>Projetos & Portfólio</h1>
-                        <p class="subtitle">Aplique conceitos teóricos em desafios reais e monte um portfólio profissional de Ciência de Dados.</p>
+                        <p class="subtitle">Aplique conceitos teóricos em desafios reais e monte um portfólio na trilha que você escolheu.</p>
                     </div>
                     <!-- Abas de Alternância -->
                     <div class="projects-tabs">
@@ -739,7 +742,7 @@
                     <div class="coming-soon-panel glass-panel" id="empty-state-active-project">
                         <span class="soon-icon">📚</span>
                         <h2>Nenhum Projeto Ativo</h2>
-                        <p>Para desbloquear seu primeiro mini-projeto aplicado de Ciência de Dados, conclua tópicos de estudo no Roadmap!</p>
+                        <p>Para desbloquear seu primeiro mini-projeto da trilha, conclua tópicos de estudo no Roadmap!</p>
                         <button class="btn btn-primary" style="margin-top: 15px;" onclick="window.appRouter.navigateTo('page-roadmap')">Ir para o Roadmap</button>
                     </div>
 
@@ -789,7 +792,7 @@
                 <header class="page-header">
                     <div>
                         <h1>Roadmap Curricular</h1>
-                        <p class="subtitle">O seu mapa completo rumo à maestria em Ciência de Dados.</p>
+                        <p class="subtitle">O seu mapa completo nas três trilhas: Ciência de Dados, Engenharia de IA e inglês técnico.</p>
                     </div>
                 </header>
 
@@ -931,7 +934,7 @@
                                 <span class="bubble-author">Mentor IA</span>
                             </div>
                             <div class="bubble-content">
-                                <p>Olá! Eu sou o seu Mentor IA de Ciência de Dados. Estou aqui para te guiar nas suas aulas, explicar conceitos complexos com analogias simples e te ajudar na implementação de código.</p>
+                                <p>Olá! Eu sou o seu Mentor IA. Ensino Engenharia de IA, Ciência de Dados e inglês técnico — com analogias simples, exercício antes da resposta e código na prática.</p>
                                 <p>Sobre o que você gostaria de aprender hoje?</p>
                             </div>
                         </div>

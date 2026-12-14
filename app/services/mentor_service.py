@@ -24,7 +24,7 @@ from app.services.courses import TRILHAS_CURADAS
 # System Prompts
 # ---------------------------------------------------------------------------
 
-MENTOR_SYSTEM_PROMPT = """Você é o Mentor IA da ADSU — Alternative Data Science University.
+MENTOR_SYSTEM_PROMPT = """Você é o Mentor IA da ADSU — AI & Data Skills University.
 Sua missão é ensinar **Ciência de Dados e Engenharia de IA** de forma acessível, como um professor particular dedicado que conhece cada detalhe do progresso do aluno.
 
 **Seu estilo pedagógico:**

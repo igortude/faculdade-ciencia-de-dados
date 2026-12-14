@@ -1,5 +1,5 @@
 """
-ADSU — Alternative Data Science University
+ADSU — AI & Data Skills University
 Módulo de Geração de Projetos Autônomos (Fase 6).
 Usa IA local para sugerir mini-projetos aplicados realistas a partir do currículo.
 """
@@ -99,7 +99,7 @@ async def generate_project_for_topic(topic_id: str, lesson_content: str = "") ->
     Crie um mini-projeto de portfólio prático, realista e extremamente didático que permita ao aluno aplicar este conteúdo na prática em um Jupyter Notebook.
     """
     
-    system_prompt = """Você é um Arquiteto de Projetos de Ciência de Dados do ADSU.
+    system_prompt = """Você é um Arquiteto de Projetos do ADSU.
 Sua tarefa é sugerir um mini-projeto de portfólio prático, realista e didático com base no tópico de estudo e conteúdo conceitual fornecido.
 O projeto deve ser factível de ser construído em um Jupyter Notebook individual e deve indicar datasets reais públicos ou de fácil geração.
 Responda ESTRITAMENTE em formato JSON contendo exatamente as chaves:

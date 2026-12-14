@@ -1,4 +1,4 @@
-# ADSU — Alternative Data Science University
+# ADSU — AI & Data Skills University
 
 ## Guia de Trabalho GSD
 

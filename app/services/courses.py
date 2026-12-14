@@ -1,11 +1,12 @@
 """
 Registro de trilhas (cursos) da ADSU.
 
-A ADSU nasceu como universidade pessoal de **Ciência de Dados**. Agora ela
-também hospeda duas trilhas próprias: **Engenharia de IA**, adaptada para quem
-nunca estudou IA (baseada no roadmap open source
-`caio-moliveira/ai-engineer-roadmap`), e **Inglês técnico**, que ensina a ler
-documentação, entender erros e escrever em inglês no contexto de IA.
+A ADSU nasceu como universidade pessoal de **Ciência de Dados**. Hoje é uma
+universidade pessoal de IA, dados e inglês técnico, e hospeda três trilhas:
+**Ciência de Dados**, **Engenharia de IA** (adaptada para quem nunca estudou IA,
+baseada no roadmap open source `caio-moliveira/ai-engineer-roadmap`) e
+**Inglês técnico**, que ensina a ler documentação, entender erros e escrever em
+inglês no contexto de IA.
 
 Cada trilha é uma grade `{estágio: [tópicos]}`. Para Ciência de Dados o
 "estágio" é o semestre (1-4). Para Engenharia de IA, o estágio 0 é a Fundação

@@ -1,8 +1,8 @@
-# 🎓 ADSU — Alternative Data Science University
+# 🎓 ADSU — AI & Data Skills University
 
-Plataforma pessoal de estudo de Ciência de Dados guiada por IA. Não é um
-chatbot: é uma universidade — com grade, trilha, mentor com memória, revisão
-espaçada e projetos de portfólio.
+Plataforma pessoal de estudo de **IA, dados e inglês técnico**, guiada por IA.
+Não é um chatbot: é uma universidade — com grade, três trilhas, mentor com
+memória, revisão espaçada e projetos de portfólio.
 
 > Projeto pessoal em desenvolvimento. A visão completa do produto está em
 > [`docs/VISAO-PRODUTO.md`](docs/VISAO-PRODUTO.md).
