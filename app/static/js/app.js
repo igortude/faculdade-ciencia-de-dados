@@ -292,6 +292,12 @@ class LessonViewer {
         this.course = localStorage.getItem('adsu_selected_course') || 'data-science';
         this.currentCourse = this.course;
 
+        this.audioBtn = document.getElementById('btn-listen-lesson');
+        this.audioEl = document.getElementById('lesson-audio');
+        this.voiceSelect = document.getElementById('lesson-voice-select');
+        this.audioSource = null;   // URL (aula curada) ou blob: (texto livre)
+        this.audioLoading = false;
+
         this.init();
     }
 
@@ -322,6 +328,131 @@ class LessonViewer {
                 this.app.loadStudentProgress();
                 this.app.loadSuggestNext();
             });
+        }
+
+        if (this.voiceSelect) {
+            const vozSalva = localStorage.getItem('adsu_lesson_voice') || 'francisca';
+            this.voiceSelect.value = vozSalva;
+            this.voiceSelect.addEventListener('change', () => {
+                localStorage.setItem('adsu_lesson_voice', this.voiceSelect.value);
+                // Voz nova = áudio novo: descarta o atual e pede a geração
+                this.stopAudio();
+                this.aquecerAudio();
+            });
+        }
+
+        if (this.audioEl) {
+            this.audioEl.addEventListener('playing', () => this.updateAudioLabel('⏸ Pausar'));
+            this.audioEl.addEventListener('pause', () => {
+                if (!this.audioEl.ended) this.updateAudioLabel('▶️ Continuar');
+            });
+            this.audioEl.addEventListener('ended', () => {
+                this.updateAudioLabel('🔊 Ouvir Aula');
+            });
+            this.audioEl.addEventListener('error', () => {
+                if (this.audioSource) this.app.showToast('🔇 Não foi possível carregar o áudio da aula.');
+                this.audioLoading = false;
+                this.updateAudioLabel('🔊 Ouvir Aula');
+            });
+        }
+
+        const backdrop = document.getElementById('lesson-fullscreen-backdrop');
+        if (backdrop) backdrop.addEventListener('click', () => this.exitFullscreen());
+    }
+
+    updateAudioLabel(texto) {
+        if (this.audioBtn) this.audioBtn.innerText = texto;
+    }
+
+    audioParams(voz) {
+        return new URLSearchParams({
+            course: this.currentCourse || this.course,
+            semester: this.currentSemester ?? 0,
+            topic: this.currentTopic || '',
+            voice: voz || (this.voiceSelect && this.voiceSelect.value) || 'francisca'
+        });
+    }
+
+    aquecerAudio() {
+        if (!this.generatedContent || !this.currentTopic) return;
+        const params = this.audioParams();
+        // Sem await: o objetivo é só encomendar o áudio, não travar a leitura.
+        fetch(`${this.app.baseUrl}/api/tts/warm?${params}`).catch(() => {});
+    }
+
+    stopAudio() {
+        if (!this.audioEl) return;
+        this.audioEl.pause();
+        this.audioEl.removeAttribute('src');
+        this.audioEl.load();
+        if (this.audioSource && this.audioSource.startsWith('blob:')) {
+            URL.revokeObjectURL(this.audioSource);
+        }
+        this.audioSource = null;
+        this.audioLoading = false;
+        this.updateAudioLabel('🔊 Ouvir Aula');
+    }
+
+    async toggleAudio() {
+        if (!this.audioEl) return;
+
+        // Já tem áudio carregado: só alterna play/pause.
+        if (this.audioSource) {
+            if (this.audioEl.paused) {
+                try { await this.audioEl.play(); } catch (e) { console.error(e); }
+            } else {
+                this.audioEl.pause();
+            }
+            return;
+        }
+
+        if (!this.generatedContent) {
+            this.app.showToast('📖 Abra uma aula antes de pedir a narração.');
+            return;
+        }
+
+        const voz = (this.voiceSelect && this.voiceSelect.value) || 'francisca';
+
+        // Aula curada é narrada pelo servidor, em streaming.
+        const params = this.audioParams(voz);
+        const url = `${this.app.baseUrl}/api/tts/lesson?${params}`;
+
+        this.audioLoading = true;
+        this.updateAudioLabel('⏳ Gerando áudio...');
+
+        try {
+            // warm responde se a aula é curada e, de quebra, já encomenda o áudio.
+            const info = await fetch(`${this.app.baseUrl}/api/tts/warm?${params}`)
+                .then(r => r.ok ? r.json() : { preparando: false });
+
+            if (info.preparando) {
+                this.audioSource = url;
+                this.audioEl.src = url;
+                await this.audioEl.play();
+                return;
+            }
+        } catch (e) {
+            // segue para o fallback
+        }
+
+        // Fallback: narra o texto que está na tela (aula gerada, não curada).
+        try {
+            const resposta = await fetch(`${this.app.baseUrl}/api/tts`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: this.generatedContent, voice: voz })
+            });
+            if (!resposta.ok) throw new Error('TTS indisponível');
+
+            const blob = await resposta.blob();
+            this.audioSource = URL.createObjectURL(blob);
+            this.audioEl.src = this.audioSource;
+            await this.audioEl.play();
+        } catch (e) {
+            console.error('Falha na narração:', e);
+            this.audioLoading = false;
+            this.updateAudioLabel('🔊 Ouvir Aula');
+            this.app.showToast('🔇 Narração indisponível agora. Verifique a internet e tente de novo.');
         }
     }
 
@@ -374,6 +505,8 @@ class LessonViewer {
         this.currentTopic = topic;
         this.generatedContent = '';
         this.extractedExercises = [];
+        this.currentSemester = semester;
+        this.stopAudio();
         
         // Show loading / active view
         this.emptyState.style.display = 'none';
@@ -466,6 +599,10 @@ class LessonViewer {
             
             // Extract exercises from the generated text
             this.extractExercisesFromContent(accumulated);
+
+            // Pré-gera a narração: quando o aluno clicar em "Ouvir Aula", o
+            // áudio normalmente já está no cache do servidor.
+            this.aquecerAudio();
 
         } catch (error) {
             console.error('Erro na geração da aula:', error);
@@ -641,6 +778,7 @@ class LessonViewer {
 
     resetLesson() {
         this.exitFullscreen();
+        this.stopAudio();
         if (this.emptyState) this.emptyState.style.display = 'flex';
         const completeBtn = document.getElementById('btn-complete-lesson');
         if (completeBtn) {
@@ -655,41 +793,73 @@ class LessonViewer {
 
     toggleFullscreen() {
         if (!this.activeContainer) return;
-        
-        const isFullscreen = this.activeContainer.classList.toggle('fullscreen');
-        const fsBtn = document.getElementById('btn-lesson-fullscreen');
-        
-        if (isFullscreen) {
-            if (fsBtn) {
-                fsBtn.innerHTML = '✕';
-                fsBtn.title = 'Sair da Tela Cheia';
-            }
-            document.body.style.overflow = 'hidden';
-            
-            // Adjust scroll of the stream panel in fullscreen mode to bottom
-            const panel = this.streamOutput.parentElement;
-            if (panel) {
-                panel.scrollTop = panel.scrollHeight;
-            }
+        if (this.activeContainer.classList.contains('fullscreen')) {
+            this.exitFullscreen();
         } else {
-            if (fsBtn) {
-                fsBtn.innerHTML = '⛶';
-                fsBtn.title = 'Maximizar / Tela Cheia';
-            }
-            document.body.style.overflow = '';
+            this.enterFullscreen();
         }
     }
 
-    exitFullscreen() {
-        if (this.activeContainer && this.activeContainer.classList.contains('fullscreen')) {
-            this.activeContainer.classList.remove('fullscreen');
-            const fsBtn = document.getElementById('btn-lesson-fullscreen');
-            if (fsBtn) {
-                fsBtn.innerHTML = '⛶';
-                fsBtn.title = 'Maximizar / Tela Cheia';
-            }
-            document.body.style.overflow = '';
+    enterFullscreen() {
+        const container = this.activeContainer;
+        if (!container || container.classList.contains('fullscreen')) return;
+
+        // Um transform/animação em qualquer ancestral prende `position: fixed`
+        // na caixa dele — foi o que jogava o modal para fora da tela. Mover o
+        // painel para o <body> garante que ele se posicione na viewport.
+        this._fullscreenAnchor = document.createComment('aula-em-tela-cheia');
+        container.parentElement.insertBefore(this._fullscreenAnchor, container);
+
+        const painel = this.streamOutput && this.streamOutput.parentElement;
+        const rolagem = painel ? painel.scrollTop : 0;
+
+        document.body.appendChild(container);
+        container.classList.add('fullscreen');
+
+        const backdrop = document.getElementById('lesson-fullscreen-backdrop');
+        if (backdrop) backdrop.classList.add('visible');
+
+        const fsBtn = document.getElementById('btn-lesson-fullscreen');
+        if (fsBtn) {
+            fsBtn.innerHTML = '✕';
+            fsBtn.title = 'Sair da Tela Cheia';
         }
+        document.body.style.overflow = 'hidden';
+
+        if (painel) painel.scrollTop = rolagem;
+    }
+
+    exitFullscreen() {
+        const container = this.activeContainer;
+        if (!container || !container.classList.contains('fullscreen')) return;
+
+        const painel = this.streamOutput && this.streamOutput.parentElement;
+        const rolagem = painel ? painel.scrollTop : 0;
+
+        container.classList.remove('fullscreen');
+
+        const backdrop = document.getElementById('lesson-fullscreen-backdrop');
+        if (backdrop) backdrop.classList.remove('visible');
+
+        // Devolve o painel para o lugar de origem dentro da página de aulas.
+        if (this._fullscreenAnchor && this._fullscreenAnchor.parentElement) {
+            this._fullscreenAnchor.parentElement.insertBefore(container, this._fullscreenAnchor);
+            this._fullscreenAnchor.remove();
+        }
+        this._fullscreenAnchor = null;
+
+        // Remontar o nó zera a rolagem: devolve o aluno ao ponto em que estava.
+        if (painel) {
+            painel.scrollTop = rolagem;
+            requestAnimationFrame(() => { painel.scrollTop = rolagem; });
+        }
+
+        const fsBtn = document.getElementById('btn-lesson-fullscreen');
+        if (fsBtn) {
+            fsBtn.innerHTML = '⛶';
+            fsBtn.title = 'Maximizar / Tela Cheia';
+        }
+        document.body.style.overflow = '';
     }
 }
 

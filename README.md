@@ -39,6 +39,10 @@ As capturas usam dados de demonstração e o modelo local `qwen2.5-coder:3b`.
 - **Aulas em 9 seções** — objetivo, conceito intuitivo, técnica, código
   comentado, output esperado, exercício guiado, exercício independente, revisão
   e próximo passo.
+- **Aula em voz alta** — leitura narrada das aulas curadas (vozes neurais
+  gratuitas do Edge, com cache). Lê só o texto: blocos de código ficam de fora.
+- **Modo tela cheia** — a aula abre como modal sobre a interface, com coluna de
+  leitura limitada e rolagem própria.
 - **Ensino socrático** — o mentor não entrega o código do exercício; dá pistas
   e só mostra a solução depois de duas tentativas reais.
 - **Revisão espaçada (FSRS)** — flashcards gerados a partir das aulas.

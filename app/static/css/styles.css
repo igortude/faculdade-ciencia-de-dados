@@ -819,7 +819,9 @@ body {
 /* Animations */
 @keyframes fadeIn {
     from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
+    /* Termina em `none`, não em translateY(0): um transform residual na página
+       vira "contêiner" de position:fixed e prende modais dentro dela. */
+    to { opacity: 1; transform: none; }
 }
 
 @keyframes bubbleSlideIn {
@@ -2449,16 +2451,48 @@ body {
 
 #lesson-active-container.fullscreen {
     position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
+    /* inset + tamanho explícito: o modal fica dentro da tela mesmo com barra de
+       rolagem, sem estourar a resolução do monitor. */
+    inset: 0;
+    width: min(1240px, calc(100vw - 48px));
+    height: calc(100vh - 48px);
+    margin: 24px auto;
     z-index: 9999;
     background: radial-gradient(circle at top left, hsla(222, 47%, 6%, 0.98), hsla(240, 30%, 4%, 0.99));
     backdrop-filter: blur(20px);
-    padding: 30px 40px;
+    padding: 28px 40px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 18px;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
     box-sizing: border-box;
     animation: fullscreenFadeIn 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Fundo escurecido atrás do modal: a aula fica "à frente da tela". */
+.lesson-fullscreen-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    background: rgba(4, 6, 16, 0.72);
+    backdrop-filter: blur(6px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+}
+
+.lesson-fullscreen-backdrop.visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+@media (max-width: 900px) {
+    #lesson-active-container.fullscreen {
+        width: calc(100vw - 20px);
+        height: calc(100vh - 20px);
+        margin: 10px auto;
+        padding: 18px;
+        border-radius: 14px;
+    }
 }
 
 @keyframes fullscreenFadeIn {
@@ -2471,12 +2505,19 @@ body {
 }
 
 #lesson-active-container.fullscreen .lesson-stream-panel {
+    min-height: 0;
     border: 1px solid rgba(255, 255, 255, 0.06);
     border-radius: 12px;
     background: rgba(255, 255, 255, 0.01);
     box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.2);
     margin: 10px 0;
     padding: 30px 45px;
+}
+
+/* Coluna de leitura: em monitor largo, linha de 120+ caracteres cansa. */
+#lesson-active-container.fullscreen .lesson-stream-output {
+    max-width: 82ch;
+    margin: 0 auto;
 }
 
 #lesson-active-container.fullscreen .lesson-active-header {

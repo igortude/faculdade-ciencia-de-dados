@@ -297,6 +297,16 @@
                                 <button class="btn btn-primary" id="btn-complete-lesson" style="display:none;" onclick="window.lessonViewer.completeLesson()">
                                     ✅ Concluir Aula
                                 </button>
+                                <button class="btn-secondary" id="btn-listen-lesson" onclick="window.lessonViewer.toggleAudio()">
+                                    🔊 Ouvir Aula
+                                </button>
+                                <select id="lesson-voice-select" title="Voz da narração"
+                                        style="padding:9px 10px;border-radius:8px;background:rgba(255,255,255,0.05);color:var(--text-primary,#fff);border:1px solid rgba(255,255,255,0.12);font-size:13px;">
+                                    <option value="francisca">Voz: Francisca</option>
+                                    <option value="antonio">Voz: Antônio</option>
+                                    <option value="thalita">Voz: Thalita</option>
+                                </select>
+                                <audio id="lesson-audio" preload="none"></audio>
                                 <button class="btn-secondary" onclick="window.lessonViewer.practiceExercises()">
                                     🧪 Praticar Exercícios
                                 </button>
@@ -867,6 +877,9 @@
             </section>
         </main>
     </div>
+
+    <!-- Fundo do modal de aula em tela cheia -->
+    <div class="lesson-fullscreen-backdrop" id="lesson-fullscreen-backdrop" aria-hidden="true"></div>
 
     <!-- Modal: Aulas Concluídas (Oculto por padrão) -->
     <div class="submit-project-overlay" id="completed-lessons-modal" style="display: none;">
