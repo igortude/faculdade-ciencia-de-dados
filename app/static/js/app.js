@@ -345,9 +345,9 @@ class LessonViewer {
             this.syncVoiceOptions(this.course);
             this.voiceSelect.addEventListener('change', () => {
                 localStorage.setItem(this.chaveVoz(this.course), this.voiceSelect.value);
-                // Voz nova = áudio novo: descarta o atual e pede a geração
+                // Voz nova: descarta o áudio atual; o próximo play gera de novo,
+                // já com a voz escolhida.
                 this.stopAudio();
-                this.aquecerAudio();
             });
         }
 
@@ -613,13 +613,6 @@ class LessonViewer {
         this.voiceSelect.value = vozes.some(([valor]) => valor === salva) ? salva : vozes[0][0];
     }
 
-    aquecerAudio() {
-        if (!this.generatedContent || !this.currentTopic) return;
-        const params = this.audioParams();
-        // Sem await: o objetivo é só encomendar o áudio, não travar a leitura.
-        fetch(`${this.app.baseUrl}/api/tts/warm?${params}`).catch(() => {});
-    }
-
     stopAudio() {
         if (!this.audioEl) return;
         this.pararDeAcompanharPreparo();
@@ -847,10 +840,6 @@ class LessonViewer {
             
             // Extract exercises from the generated text
             this.extractExercisesFromContent(accumulated);
-
-            // Pré-gera a narração: quando o aluno clicar em "Ouvir Aula", o
-            // áudio normalmente já está no cache do servidor.
-            this.aquecerAudio();
 
         } catch (error) {
             console.error('Erro na geração da aula:', error);
@@ -1654,6 +1643,19 @@ class AdsuApp {
         this.setupHealthMonitor();
         this.setupMentorChat();
         this.loadDashboardStats();
+
+        // A saudação inicial também é uma resposta do mentor: pode ser ouvida.
+        const inicial = document.querySelector('#chat-history-container .mentor-bubble');
+        if (inicial) {
+            const conteudo = inicial.querySelector('.bubble-content');
+            this.attachMentorAudio(inicial, conteudo ? conteudo.innerText : '');
+        }
+
+        // A fala do mentor é efêmera: ao fechar a janela, o servidor apaga os
+        // MP3s e o player solta o áudio. `pagehide` cobre fechar/recarregar e
+        // `beforeunload` é a rede de segurança do WebKitGTK.
+        window.addEventListener('pagehide', () => this.limparAudioMentorAoFechar());
+        window.addEventListener('beforeunload', () => this.limparAudioMentorAoFechar());
     }
 
     detectCodeContext(text) {
@@ -2169,11 +2171,169 @@ class AdsuApp {
                 this.conversationHistory.push({ role: 'assistant', content: accumulated });
                 this.updateMsgCount();
 
+                // Áudio sob demanda: o botão só encomenda o MP3 no clique.
+                this.attachMentorAudio(mentorBubble, accumulated);
+
             } catch (error) {
                 console.error('Streaming Chat Error:', error);
                 bubbleContent.innerHTML = '<p style="color: var(--color-danger)">Erro ao obter resposta do Mentor. Certifique-se de que o Ollama está rodando localmente.</p>';
             }
         });
+    }
+
+    // ------------------------------------------------------------------
+    // Fala das respostas do mentor (MP3 efêmero, sob demanda)
+    // ------------------------------------------------------------------
+    // O áudio não é gerado quando a resposta chega: só no clique em "Ouvir".
+    // Fica num arquivo temporário no servidor (pasta fora do cache/painel) e é
+    // apagado ao terminar, ao trocar de resposta e ao fechar a janela.
+
+    vozDoMentor() {
+        const curso = localStorage.getItem('adsu_selected_course') || 'data-science';
+        return localStorage.getItem(`adsu_lesson_voice_${curso}`)
+            || (curso === 'technical-english' ? 'aria' : 'francisca');
+    }
+
+    attachMentorAudio(bubble, texto) {
+        const conteudo = (texto || '').trim();
+        const header = bubble && bubble.querySelector('.bubble-header');
+        if (!header || !conteudo || header.querySelector('.bubble-audio-btn')) return;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bubble-audio-btn';
+        btn.innerText = '▶ Ouvir';
+        btn.title = 'Gerado só agora; apagado ao terminar e ao fechar a janela';
+        btn.addEventListener('click', () => this.toggleMentorAudio(bubble, conteudo, btn));
+        header.appendChild(btn);
+    }
+
+    initMentorAudio() {
+        if (this._mentorAudio) return this._mentorAudio;
+
+        const audio = new Audio();
+        audio.preload = 'auto';
+
+        audio.addEventListener('playing', () => {
+            if (this._mentorFalaBtn) this._mentorFalaBtn.innerText = '⏸ Pausar';
+        });
+        audio.addEventListener('pause', () => {
+            if (!this._mentorFalaBtn || audio.ended) return;
+            this._mentorFalaBtn.innerText = audio.currentTime > 0 ? '▶ Continuar' : '▶ Ouvir';
+        });
+        audio.addEventListener('ended', () => {
+            const btn = this._mentorFalaBtn;
+            // Terminou: apaga o arquivo do servidor. O próximo clique baixa de novo.
+            this.encerrarAudioMentor({ apagarArquivo: true });
+            if (btn) btn.innerText = '▶ Ouvir de novo';
+        });
+        audio.addEventListener('error', () => {
+            // `encerrarAudioMentor` limpa o src e chama load(); isso não é erro.
+            if (!audio.getAttribute('src')) return;
+            const btn = this._mentorFalaBtn;
+            this.encerrarAudioMentor({ apagarArquivo: true });
+            if (btn) btn.innerText = '▶ Ouvir';
+            this.showToast('🔇 Não foi possível carregar o áudio desta resposta.');
+        });
+
+        this._mentorAudio = audio;
+        return audio;
+    }
+
+    async toggleMentorAudio(bubble, texto, btn) {
+        const audio = this.initMentorAudio();
+
+        // Mesma resposta já carregada: só alterna play/pause.
+        if (this._mentorFalaBubble === bubble && audio.src) {
+            if (audio.paused) {
+                try { await audio.play(); } catch (e) { /* clique repetido */ }
+            } else {
+                audio.pause();
+            }
+            return;
+        }
+
+        // Outra resposta: descarta o áudio anterior (arquivo inclusive).
+        this.encerrarAudioMentor({ apagarArquivo: true });
+
+        this._mentorFalaBubble = bubble;
+        this._mentorFalaBtn = btn;
+        btn.disabled = true;
+        btn.innerText = '⏳ Gerando...';
+
+        try {
+            const resposta = await fetch(`${this.baseUrl}/api/tts/fala`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: texto, voice: this.vozDoMentor() })
+            });
+            if (!resposta.ok) {
+                // 422 = a resposta é só código; não há o que narrar.
+                throw new Error(resposta.status === 422 ? 'sem-texto-falavel' : 'TTS indisponível');
+            }
+            const dados = await resposta.json();
+
+            // Trocou de resposta enquanto o MP3 era preparado: descarta o novo.
+            if (this._mentorFalaBubble !== bubble) {
+                fetch(`${this.baseUrl}/api/tts/fala/${dados.id}`, { method: 'DELETE' }).catch(() => {});
+                return;
+            }
+
+            this._mentorFalaId = dados.id;
+            audio.src = `${this.baseUrl}/api/tts/fala/${dados.id}`;
+            audio.playbackRate = parseFloat(localStorage.getItem('adsu_audio_rate') || '1') || 1;
+            await audio.play();
+        } catch (e) {
+            console.error('Falha na fala do mentor:', e);
+            // Autoplay bloqueado não invalida o áudio: o próximo clique toca.
+            const semGesto = e && e.name === 'NotAllowedError';
+            btn.innerText = '▶ Ouvir';
+            if (semGesto) {
+                this.showToast('🔊 Clique em "Ouvir" novamente para iniciar o áudio.');
+            } else {
+                if (this._mentorFalaBubble === bubble) {
+                    this.encerrarAudioMentor({ apagarArquivo: true });
+                }
+                if (e.message === 'sem-texto-falavel') {
+                    this.showToast('📝 Esta resposta é só código — não há o que narrar.');
+                } else {
+                    this.showToast('🔇 Narração indisponível agora. Verifique a internet e tente de novo.');
+                }
+            }
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    encerrarAudioMentor({ apagarArquivo = false } = {}) {
+        const audio = this._mentorAudio;
+        const id = this._mentorFalaId;
+        const btn = this._mentorFalaBtn;
+
+        this._mentorFalaBubble = null;
+        this._mentorFalaId = null;
+        this._mentorFalaBtn = null;
+
+        if (audio) {
+            audio.pause();
+            audio.removeAttribute('src');
+            audio.load();
+        }
+        if (btn) btn.innerText = '▶ Ouvir';
+        if (apagarArquivo && id) {
+            fetch(`${this.baseUrl}/api/tts/fala/${id}`, { method: 'DELETE' }).catch(() => {});
+        }
+    }
+
+    limparAudioMentorAoFechar() {
+        this.encerrarAudioMentor();
+        const url = `${this.baseUrl}/api/tts/fala/limpar`;
+        try {
+            if (navigator.sendBeacon && navigator.sendBeacon(url)) return;
+        } catch (e) {
+            // segue para o fetch com keepalive
+        }
+        fetch(url, { method: 'POST', keepalive: true }).catch(() => {});
     }
 
     updateMentorBadge(modelType) {
@@ -2200,6 +2360,8 @@ class AdsuApp {
     newConversation() {
         const historyContainer = document.getElementById('chat-history-container');
         if (historyContainer) {
+            // A conversa antiga some: o áudio que sobrou também.
+            this.encerrarAudioMentor({ apagarArquivo: true });
             historyContainer.innerHTML = `
                 <div class="chat-bubble mentor-bubble">
                     <div class="bubble-header">
@@ -2214,6 +2376,12 @@ class AdsuApp {
             `;
             this.conversationHistory = [];
             this.updateMsgCount();
+
+            const inicial = historyContainer.querySelector('.mentor-bubble');
+            if (inicial) {
+                const conteudo = inicial.querySelector('.bubble-content');
+                this.attachMentorAudio(inicial, conteudo ? conteudo.innerText : '');
+            }
         }
     }
 

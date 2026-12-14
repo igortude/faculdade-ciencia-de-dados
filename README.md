@@ -40,10 +40,15 @@ As capturas usam dados de demonstração e o modelo local `qwen2.5-coder:3b`.
   comentado, output esperado, exercício guiado, exercício independente, revisão
   e próximo passo.
 - **Aula em voz alta** — leitura narrada das aulas curadas (vozes neurais
-  gratuitas do Edge, com cache). Lê só o texto: blocos de código ficam de fora.
-  O player volta/avança 10 s, deixa arrastar a barra de posição e muda a
-  velocidade (0,6x–1,5x); o cache tem painel no Dashboard com teto de espaço
-  ajustável.
+  gratuitas do Edge, com cache). O áudio só é gerado quando o aluno clica em
+  "Ouvir Aula"; abrir a aula não sintetiza nada. Lê só o texto: blocos de código
+  ficam de fora. O player volta/avança 10 s, deixa arrastar a barra de posição e
+  muda a velocidade (0,6x–1,5x); o cache tem painel no Dashboard com teto de
+  espaço ajustável.
+- **Resposta do mentor em voz alta** — botão "Ouvir" em cada resposta. O MP3 é
+  gerado na hora do clique, fica numa pasta temporária fora do painel de cache
+  e é apagado ao terminar a reprodução e ao fechar a janela. Cada nova escuta
+  baixa de novo: nada de áudio acumulado.
 - **Modo tela cheia** — a aula abre como modal sobre a interface, com coluna de
   leitura limitada e rolagem própria.
 - **Ensino socrático** — o mentor não entrega o código do exercício; dá pistas

@@ -15,6 +15,7 @@ import json
 import os
 import re
 import threading
+import time
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -153,7 +154,7 @@ async def _gerar(texto: str, voz: str, destino: Path) -> None:
     ninguém toca um arquivo truncado. Em compensação, quem estiver lendo o
     `.part` (streaming) acompanha a geração em tempo real.
     """
-    AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+    destino.parent.mkdir(parents=True, exist_ok=True)
     temporario = _caminho_temporario(destino)
     try:
         comunicador = edge_tts.Communicate(texto, VOZES[voz])
@@ -192,7 +193,8 @@ async def preparar_audio(texto: str, voz: str | None = None) -> Path:
 
     A geração roda em tarefa própria e sobrevive à queda do cliente: se o
     navegador fechar no meio, o áudio termina de ser gerado e o próximo clique
-    já encontra o arquivo pronto. É o que permite pré-gerar quando a aula abre.
+    já encontra o arquivo pronto. É o que permite ao player pedir a geração e
+    seguir tocando em streaming.
     """
     voz = normalizar_voz(voz)
     destino = caminho_cache(texto, voz)
@@ -204,24 +206,20 @@ async def preparar_audio(texto: str, voz: str | None = None) -> Path:
     return destino
 
 
-async def stream_audio(texto: str, voz: str | None = None):
+async def _entregar_destino(destino: Path, tarefa: "asyncio.Task[None] | None"):
     """
-    Entrega o MP3 enquanto ele é gerado.
+    Entrega o MP3 de `destino` enquanto ele é gerado.
 
-    O aluno não espera os ~40 s de síntese: o som começa assim que os primeiros
-    pedaços chegam. A geração continua em tarefa própria mesmo se o cliente
-    desconectar, então o arquivo fica no cache para a próxima escuta.
+    Quem chama já garantiu que existe uma tarefa escrevendo (ou que o arquivo
+    está completo). O `.part` é lido de onde parou, então o som começa antes do
+    fim da síntese.
     """
-    voz = normalizar_voz(voz)
-    destino = caminho_cache(texto, voz)
-
     if destino.exists() and destino.stat().st_size > 1024:
         with open(destino, "rb") as arquivo:
             while pedaco := arquivo.read(64 * 1024):
                 yield pedaco
         return
 
-    tarefa = _garantir_tarefa(texto, voz, destino)
     temporario = _caminho_temporario(destino)
     posicao = 0
 
@@ -235,7 +233,7 @@ async def stream_audio(texto: str, voz: str | None = None):
             if pedaco:
                 yield pedaco
 
-        if tarefa.done():
+        if tarefa is None or tarefa.done():
             break
         await asyncio.sleep(0.15)
 
@@ -247,13 +245,30 @@ async def stream_audio(texto: str, voz: str | None = None):
         if pedaco:
             yield pedaco
 
-    if not destino.exists():
+    if not destino.exists() and tarefa is not None:
         # Falhou: deixa a exceção subir para o cliente em vez de entregar áudio vazio.
         tarefa.result()
 
 
+async def stream_audio(texto: str, voz: str | None = None):
+    """
+    Entrega o MP3 da aula enquanto ele é gerado.
+
+    O aluno não espera os ~40 s de síntese: o som começa assim que os primeiros
+    pedaços chegam. A geração continua em tarefa própria mesmo se o cliente
+    desconectar, então o arquivo fica no cache para a próxima escuta.
+    """
+    voz = normalizar_voz(voz)
+    destino = caminho_cache(texto, voz)
+
+    pronta = destino.exists() and destino.stat().st_size > 1024
+    tarefa = None if pronta else _garantir_tarefa(texto, voz, destino)
+    async for pedaco in _entregar_destino(destino, tarefa):
+        yield pedaco
+
+
 def gerar_em_segundo_plano(texto: str, voz: str | None = None) -> None:
-    """Dispara a geração sem esperar (chamado ao abrir a aula)."""
+    """Dispara a geração sem esperar (chamado quando o aluno pede para ouvir)."""
     voz = normalizar_voz(voz)
     destino = caminho_cache(texto, voz)
     if destino.exists() and destino.stat().st_size > 1024:
@@ -266,6 +281,104 @@ def gerar_em_segundo_plano(texto: str, voz: str | None = None) -> None:
 def audio_pronto(texto: str, voz: str | None = None) -> bool:
     destino = caminho_cache(texto, normalizar_voz(voz))
     return destino.exists() and destino.stat().st_size > 1024
+
+
+# ---------------------------------------------------------------------------
+# Fala efêmera (respostas do mentor)
+# ---------------------------------------------------------------------------
+# A resposta do mentor não entra no cache: o MP3 nasce quando o aluno clica em
+# "Ouvir", fica em `data/audio/fala/` só enquanto a janela está aberta e é
+# apagado quando ela fecha. Fica numa subpasta para o painel do dashboard
+# (que lista só a raiz de AUDIO_DIR) não contabilizar esse áudio, e tem TTL
+# para o caso de a janela ser encerrada à força.
+
+FALA_TTL_S = 3600
+_RE_ID_FALA = re.compile(r"[0-9a-f]{32}")
+
+
+def pasta_fala() -> Path:
+    return AUDIO_DIR / "fala"
+
+
+def caminho_fala(id_fala: str) -> Path | None:
+    """Caminho do MP3 efêmero; devolve None para id fora do formato."""
+    if not _RE_ID_FALA.fullmatch(id_fala or ""):
+        return None
+    return pasta_fala() / f"{id_fala}.mp3"
+
+
+def criar_fala(texto: str, voz: str | None = None) -> str:
+    """Agenda a síntese de uma fala efêmera e devolve o id dela."""
+    texto = (texto or "").strip()
+    if not texto:
+        raise ValueError("texto vazio para narração")
+    limpar_falas(FALA_TTL_S)
+    id_fala = uuid.uuid4().hex
+    destino = pasta_fala() / f"{id_fala}.mp3"
+    _garantir_tarefa(texto, normalizar_voz(voz), destino)
+    return id_fala
+
+
+async def stream_fala(id_fala: str):
+    """Entrega a fala efêmera enquanto ela é gerada (mesmo fluxo da aula)."""
+    destino = caminho_fala(id_fala)
+    if destino is None:
+        raise FileNotFoundError("fala inválida")
+
+    tarefa = _TAREFAS.get(id_fala)
+    pronta = destino.exists() and destino.stat().st_size > 1024
+    if tarefa is None and not pronta:
+        raise FileNotFoundError("fala não encontrada")
+
+    async for pedaco in _entregar_destino(destino, tarefa):
+        yield pedaco
+
+
+def remover_fala(id_fala: str) -> bool:
+    """Apaga uma fala efêmera (arquivo, parcial e tarefa de geração)."""
+    destino = caminho_fala(id_fala)
+    if destino is None:
+        return False
+    tarefa = _TAREFAS.pop(id_fala, None)
+    if tarefa is not None:
+        tarefa.cancel()
+    existia = destino.exists() or _caminho_temporario(destino).exists()
+    destino.unlink(missing_ok=True)
+    _caminho_temporario(destino).unlink(missing_ok=True)
+    return existia or tarefa is not None
+
+
+def limpar_falas(idade_s: int | None = None) -> int:
+    """
+    Apaga as falas efêmeras. Com `idade_s`, só as mais velhas que isso.
+
+    Chamada ao criar uma fala (limpeza preguiçosa) e com `idade_s=0` quando a
+    janela fecha. Nunca toca no cache das aulas, que fica na raiz de AUDIO_DIR.
+    """
+    pasta = pasta_fala()
+    if not pasta.exists():
+        return 0
+
+    agora = time.time()
+    removidos = 0
+    for arquivo in list(pasta.iterdir()):
+        if not arquivo.is_file():
+            continue
+        if idade_s:
+            try:
+                if agora - arquivo.stat().st_mtime < idade_s:
+                    continue
+            except FileNotFoundError:
+                continue
+
+        # `.part` e `.mp3` compartilham o id no nome: cancelar a tarefa antes
+        # de apagar evita que ela tente renomear um arquivo que não existe mais.
+        tarefa = _TAREFAS.pop(arquivo.stem, None)
+        if tarefa is not None:
+            tarefa.cancel()
+        arquivo.unlink(missing_ok=True)
+        removidos += 1
+    return removidos
 
 
 def limpar_cache(max_mb: int = 300) -> int:

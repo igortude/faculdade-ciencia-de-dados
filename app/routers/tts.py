@@ -4,10 +4,14 @@ Leitura das aulas em voz alta.
 Endpoints:
   GET  /api/tts/voices  — vozes disponíveis
   GET  /api/tts/available — a aula tem narração?
-  GET  /api/tts/warm    — pré-gera o áudio em segundo plano
+  GET  /api/tts/warm    — prepara o áudio da aula sob demanda
   GET  /api/tts/lesson  — narra a aula curada direto do servidor (streaming)
   GET  /api/tts/ready   — a narração já está inteira no cache?
   POST /api/tts         — narra um texto qualquer (fallback para aula não curada)
+  POST /api/tts/fala    — prepara a fala de uma resposta do mentor (efêmera)
+  GET  /api/tts/fala/{id} — entrega a fala do mentor (streaming)
+  DELETE /api/tts/fala/{id} — apaga uma fala do mentor
+  POST /api/tts/fala/limpar — apaga todas as falas ao fechar a janela
   GET  /api/tts/cache   — estado do cache (tamanho, itens, limite)
   DELETE /api/tts/cache/{id} — apaga um áudio
   POST /api/tts/cache/limpar — apaga tudo
@@ -28,16 +32,21 @@ from app.services.tts_service import (
     VOZ_PADRAO,
     audio_pronto,
     caminho_cache,
+    caminho_fala,
+    criar_fala,
     definir_limite,
     gerar_em_segundo_plano,
     info_cache,
     lesson_to_speech_text,
     limpar_cache,
+    limpar_falas,
     limpar_tudo,
     normalizar_voz,
     registrar_audio,
     remover_audio,
+    remover_fala,
     stream_audio,
+    stream_fala,
     voz_do_curso,
 )
 
@@ -45,6 +54,13 @@ router = APIRouter(prefix="/api", tags=["tts"])
 
 CABECALHOS = {
     "Cache-Control": "no-cache",
+    "X-Accel-Buffering": "no",
+}
+
+# Fala do mentor: além de sair do cache do servidor, não pode ficar no cache
+# do navegador — o pedido é que o áudio exista só enquanto a janela está aberta.
+CABECALHOS_FALA = {
+    "Cache-Control": "no-store",
     "X-Accel-Buffering": "no",
 }
 
@@ -64,7 +80,11 @@ async def _ler_faixa(arquivo: Path, inicio: int, quantidade: int):
             yield pedaco
 
 
-def servir_audio(arquivo: Path, request: Request) -> Response:
+def servir_audio(
+    arquivo: Path,
+    request: Request,
+    cache_control: str = "public, max-age=31536000, immutable",
+) -> Response:
     """
     Entrega o MP3 aceitando `Range`.
 
@@ -74,7 +94,7 @@ def servir_audio(arquivo: Path, request: Request) -> Response:
     """
     tamanho = arquivo.stat().st_size
     cabecalhos = {
-        "Cache-Control": "public, max-age=31536000, immutable",
+        "Cache-Control": cache_control,
         "Accept-Ranges": "bytes",
     }
 
@@ -105,6 +125,11 @@ def servir_audio(arquivo: Path, request: Request) -> Response:
 class TTSRequest(BaseModel):
     text: str = Field(..., min_length=20, max_length=LIMITE_CARACTERES)
     voice: str | None = Field(None, description="francisca | antonio | thalita")
+
+
+class FalaRequest(BaseModel):
+    text: str = Field(..., min_length=20, max_length=LIMITE_CARACTERES)
+    voice: str | None = Field(None, description="francisca | antonio | thalita | aria | guy | sonia")
 
 
 class LimiteRequest(BaseModel):
@@ -138,11 +163,11 @@ async def preparar_narracao(
     voice: str | None = Query(None),
 ):
     """
-    Pré-gera o áudio assim que a aula abre.
+    Prepara o áudio da aula quando o aluno clica em "Ouvir Aula".
 
-    O aluno leva mais tempo lendo o primeiro parágrafo do que o servidor leva
-    para sintetizar os primeiros segundos. Quando ele clica em "Ouvir Aula", o
-    arquivo normalmente já está pronto.
+    O clique pede a geração e o player começa a tocar em streaming; a tarefa
+    continua no servidor mesmo se a janela fechar no meio. Abrir a aula não
+    gera nada — o áudio só nasce a pedido.
     """
     get_course(course)
     markdown = load_curated(course, semester, topic)
@@ -252,6 +277,76 @@ async def narrar_texto(request: TTSRequest):
         media_type="audio/mpeg",
         headers=CABECALHOS,
     )
+
+
+# ---------------------------------------------------------------------------
+# Fala efêmera das respostas do mentor
+# ---------------------------------------------------------------------------
+# Nada é gerado quando a resposta chega: só no clique em "Ouvir". O MP3 fica
+# numa pasta própria, fora do painel de cache, e some quando a última resposta é
+# descartada ou quando a janela fecha (`POST /api/tts/fala/limpar`).
+
+@router.post("/tts/fala/limpar")
+async def limpar_falas_efemeras():
+    """Apaga todas as falas do mentor (chamado ao fechar a janela)."""
+    return {"removidos": limpar_falas(0)}
+
+
+@router.post("/tts/fala")
+async def preparar_fala_mentor(request: FalaRequest):
+    """Agenda a fala de uma resposta do mentor e devolve o id para ouvir."""
+    texto = lesson_to_speech_text(request.text)
+    if len(texto) < 20:
+        raise HTTPException(status_code=422, detail="Texto insuficiente para narração.")
+
+    id_fala = criar_fala(texto, request.voice)
+    return {
+        "id": id_fala,
+        "url": f"/api/tts/fala/{id_fala}",
+        # ~15 caracteres por segundo é a média falada em pt-BR.
+        "segundos_estimados": round(len(texto) / 15),
+    }
+
+
+@router.get("/tts/fala/{id_fala}")
+async def ouvir_fala(id_fala: str, request: Request):
+    """
+    Entrega a fala do mentor, em streaming enquanto ela é gerada.
+
+    O primeiro pedaço é lido antes de responder: se o id não existe (janela
+    fechada, TTL vencido), o cliente recebe 404 em vez de um 200 vazio.
+    """
+    destino = caminho_fala(id_fala)
+    if destino is None:
+        raise HTTPException(status_code=404, detail="Fala não encontrada.")
+
+    if destino.exists() and destino.stat().st_size > 1024:
+        return servir_audio(destino, request, cache_control="no-store")
+
+    gerador = stream_fala(id_fala)
+    try:
+        primeiro = await gerador.__anext__()
+    except (FileNotFoundError, StopAsyncIteration):
+        raise HTTPException(status_code=404, detail="Fala não encontrada.")
+
+    async def corpo():
+        yield primeiro
+        async for pedaco in gerador:
+            yield pedaco
+
+    return StreamingResponse(
+        corpo(),
+        media_type="audio/mpeg",
+        headers=CABECALHOS_FALA,
+    )
+
+
+@router.delete("/tts/fala/{id_fala}")
+async def apagar_fala(id_fala: str):
+    """Apaga uma fala do mentor (fim da reprodução ou troca de resposta)."""
+    if not remover_fala(id_fala):
+        raise HTTPException(status_code=404, detail="Fala não encontrada.")
+    return {"removido": True}
 
 
 # ---------------------------------------------------------------------------
