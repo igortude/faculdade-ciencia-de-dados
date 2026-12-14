@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.routers import chat, models, lessons, reviews, projects, acervo
+from app.routers import chat, models, lessons, reviews, projects, acervo, tts
 from app.config import settings
 from app.services.ollama_service import ModelUnavailable
 from app.services.memory_service import init_collections, get_collection_stats
@@ -114,6 +114,7 @@ app.include_router(lessons.router)
 app.include_router(reviews.router)
 app.include_router(projects.router)
 app.include_router(acervo.router)
+app.include_router(tts.router)
 
 
 @app.get("/health")

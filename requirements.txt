@@ -6,3 +6,4 @@ pydantic==2.7.0
 chromadb==0.5.3
 fsrs
 pypdf==7.3.1
+edge-tts==7.4.2
