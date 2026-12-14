@@ -1,4 +1,4 @@
-# Deploy — ADSU (Faculdade de Ciência de Dados)
+# Deploy — ADSU (AI & Data Skills University)
 
 Como este app roda hoje (Linux, systemd de usuário).
 
@@ -37,6 +37,26 @@ journalctl --user -u adsu.service -f
 
 `loginctl enable-linger $USER` já está ativo, então o serviço sobe no boot e
 continua rodando sem sessão aberta.
+
+## Atalho no menu de aplicativos
+
+O app aparece no menu do sistema por um arquivo **fora do repositório**:
+
+```
+~/.local/share/applications/adsu.desktop   →   Name=ADSU — AI & Data Skills University
+~/.local/bin/adsu-open.sh                  →   sobe o serviço e abre o navegador
+```
+
+Consequência prática: mudar nome/descrição no repositório **não** altera o
+menu. O rótulo exibido pelo GNOME vem só do `Name=` desse `.desktop`. Depois de
+editar, atualizar o banco de atalhos:
+
+```bash
+update-desktop-database ~/.local/share/applications
+```
+
+A janela aberta pelo atalho usa o `<title>` de `app/static/index.html`; é por
+isso que existem dois lugares para o mesmo nome.
 
 ## Verificação
 
