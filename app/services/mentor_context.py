@@ -64,13 +64,18 @@ OOP, recursão, SVM e Big Data vêm depois, quando já houver base prática."""
 
 # Ordem de estudo da trilha de Engenharia de IA (independente da de DS).
 TRILHA_IA = """Estágio 0 (Fundação): o que é um Engenheiro de IA → como um LLM funciona →
-Python moderno → API/HTTP → JSON e saídas estruturadas → bancos de dados e vetoriais.
-Estágio 1 (Bloco 1): profissão e mercado → fundamentos de LLMs na prática →
-Python async/tipagem → FastAPI → contratos com JSON Schema → SQL + vetorial híbrido.
+prompt como programação → API/HTTP → JSON e saídas estruturadas → bancos de dados e vetoriais.
+Estágio 1 (Python): ambiente e tipos → coleções → fluxo (if/for/comprehensions) →
+funções → erros e logging → arquivos/JSON/HTTP → classes e dataclasses →
+async/tipagem/arquitetura → pytest e o projeto do estágio.
+Estágio 2 (Bloco 1): profissão e mercado → fundamentos de LLMs na prática →
+engenheiro de software com IA → FastAPI → contratos com JSON Schema → SQL + vetorial híbrido.
 Depois: Bloco 2 RAG → Bloco 3 agentes → Bloco 5 fine-tuning → Bloco 4 OCR →
 Bloco 6 modelos de decisão, terminando em projeto final.
 
-As aulas escritas são curadas; o mentor não deve contradizer a ordem acima."""
+As aulas escritas são curadas; o mentor não deve contradizer a ordem acima.
+Python tem estágio próprio: não mande o aluno para FastAPI antes de funções,
+exceções e arquivos."""
 
 # Competências mais pedidas nas vagas analisadas (amostra Brasil/remoto)
 MERCADO = "Python 52% · Inglês 50% · SQL 37% · Excel 22% · ML 22% · IA generativa/LLM 22% · ETL/Git 17%"
@@ -131,7 +136,7 @@ def _grade_engenharia_ia() -> str:
             for t in estagios[estagio]:
                 temas_por_modulo.setdefault(t["module"], []).append(t["topic"])
 
-            linhas.append(f"- Estágio {estagio} — {titulos.get(estagio, '')}:")
+            linhas.append(f"- {titulos.get(estagio, f'Estágio {estagio}')}:")
             for modulo in sorted(temas_por_modulo):
                 temas = temas_por_modulo[modulo]
                 nomes = " · ".join(temas[:3])
@@ -358,7 +363,7 @@ def build_mentor_context(
             "### Trilha 1 — Ciência de Dados (4 semestres)",
             _grade_ciencia_dados(),
             "",
-            "### Trilha 2 — Engenharia de IA (Fundação + Bloco 1 escritos)",
+            "### Trilha 2 — Engenharia de IA (Fundação + Python + Bloco 1 escritos)",
             _grade_engenharia_ia(),
             "",
             "### Trilha 3 — Inglês técnico (3 módulos escritos)",

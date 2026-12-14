@@ -9,7 +9,8 @@ documentação, entender erros e escrever em inglês no contexto de IA.
 
 Cada trilha é uma grade `{estágio: [tópicos]}`. Para Ciência de Dados o
 "estágio" é o semestre (1-4). Para Engenharia de IA, o estágio 0 é a Fundação
-(nivelamento para leigo) e o estágio 1 é o Bloco 1 do roadmap.
+(nivelamento para leigo), o estágio 1 é o Python que a IA exige e o estágio 2 é
+o Bloco 1 do roadmap.
 
 O resto do app trata os dois casos igual: cada curso tem estágios numerados e
 cada tópico tem `{topic, module, icon}`. O parâmetro `course` — com default
@@ -41,17 +42,28 @@ AI_ENGINEERING_TOPICS: dict[int, list[dict]] = {
         {"topic": "O que é um Engenheiro de IA (e o que ele NÃO é)", "module": 1, "icon": "🧭"},
         {"topic": "Como um LLM funciona sem matemática: tokens, contexto e alucinação", "module": 1, "icon": "🧩"},
         {"topic": "Prompt engineering como programação: template, exemplos e teste", "module": 2, "icon": "✍️"},
-        {"topic": "Python moderno para IA: ambiente, tipos e organização do código", "module": 2, "icon": "🐍"},
         {"topic": "O que é uma API e por que a IA conversa por HTTP", "module": 2, "icon": "🔌"},
         {"topic": "JSON e saídas estruturadas: fazendo a IA responder em formato fixo", "module": 3, "icon": "📦"},
         {"topic": "Bancos de dados e bancos vetoriais: onde a IA guarda o que sabe", "module": 3, "icon": "🗄️"},
     ],
-    # Estágio 1 — Bloco 1 do roadmap: Fundamentos da Engenharia de IA.
+    # Estágio 1 — Python: a linguagem que todo o resto do curso usa. Ordem de
+    # aprendizado, não de referência: cada aula só usa o que a anterior ensinou.
     1: [
+        {"topic": "Python moderno para IA: ambiente, tipos e organização do código", "module": 1, "icon": "🐍"},
+        {"topic": "Coleções em Python: listas, dicionários, tuplas e sets", "module": 1, "icon": "📦"},
+        {"topic": "Controle de fluxo: if, for, while e comprehensions", "module": 1, "icon": "🔀"},
+        {"topic": "Funções: parâmetros, retorno, escopo e argumentos nomeados", "module": 1, "icon": "🧩"},
+        {"topic": "Erros e exceções: escrevendo código que não quebra calado", "module": 2, "icon": "🧯"},
+        {"topic": "Arquivos, JSON e HTTP: lendo e escrevendo dados reais", "module": 2, "icon": "🗂️"},
+        {"topic": "Classes, dataclasses e módulos: dando forma ao dado", "module": 3, "icon": "🏗️"},
+        {"topic": "Python moderno para IA na prática: async, tipagem e arquitetura", "module": 3, "icon": "⚙️"},
+        {"topic": "Testes com pytest e o projeto do estágio de Python", "module": 4, "icon": "✅"},
+    ],
+    # Estágio 2 — Bloco 1 do roadmap: Fundamentos da Engenharia de IA.
+    2: [
         {"topic": "A profissão de Engenheiro de IA: o dia a dia e o mercado", "module": 1, "icon": "💼"},
         {"topic": "Fundamentos de LLMs: a física do modelo, explicada devagar", "module": 2, "icon": "🤖"},
         {"topic": "Engenheiro de software com IA: spec, revisão e teste", "module": 3, "icon": "🧑‍💻"},
-        {"topic": "Python moderno para IA na prática: async, tipagem e arquitetura", "module": 3, "icon": "⚙️"},
         {"topic": "FastAPI: seu primeiro backend de IA que responde em HTTP", "module": 4, "icon": "🚀"},
         {"topic": "Modelagem de dados: contratos e saídas estruturadas com JSON Schema", "module": 5, "icon": "📐"},
         {"topic": "SQL + bancos vetoriais: armazenamento híbrido na prática", "module": 6, "icon": "🧱"},
@@ -124,7 +136,8 @@ COURSES: dict[str, dict] = {
         "stage_label": "Estágio",
         "stage_titles": {
             0: "Fundação: nivelamento para começar",
-            1: "Bloco 1: Fundamentos da Engenharia de IA",
+            1: "Estágio 1: Python que a IA exige",
+            2: "Bloco 1: Fundamentos da Engenharia de IA",
         },
         "stages": AI_ENGINEERING_TOPICS,
     },

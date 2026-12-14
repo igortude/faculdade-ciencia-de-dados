@@ -129,6 +129,6 @@ Critério de sucesso: a função roda sem erro, devolve as três chaves sempre, 
 
 ## ➡️ Próximo Passo
 
-Com o ambiente pronto, falta o canal por onde o sistema conversa com o mundo. Na próxima aula: o que é uma API e por que toda IA de produto fala HTTP — mesmo quando você só vê uma caixinha de chat na tela.
+Com o ambiente pronto e o código organizado em arquivos, falta dominar o material com que esse código trabalha todos os dias: as coleções. Na próxima aula: lista, dicionário, tupla e set — como escolher e por que a escolha errada esconde erro.
 
-O material original aprofunda Python para IA em `01-fundamentals/03-python-for-ai`, mas assume que você já programa.
+O material original aprofunda Python para IA em `01-fundamentals/03-python-for-ai`, mas assume que você já programa. Aqui cada peça da linguagem ganha uma aula antes de ser usada.

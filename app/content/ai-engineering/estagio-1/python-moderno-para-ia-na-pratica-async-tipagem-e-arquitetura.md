@@ -121,6 +121,6 @@ Critério de sucesso: a síncrona leva ~3 s, a assíncrona ~1 s, e sua explicaç
 
 ## ➡️ Próximo Passo
 
-Sabendo organizar, o próximo passo é expor o sistema: uma API FastAPI que recebe pergunta e devolve resposta, inclusive em streaming — o mesmo mecanismo que a ADSU usa para escrever a aula na tela.
+Sabendo organizar código assíncrono e em camadas, falta a prova de que ele funciona: testes com `pytest` e o projeto que fecha o estágio — ler entrada, chamar o modelo, validar a resposta e gravar o resultado, com 6 testes verdes.
 
 Quer o mergulho? `01-fundamentals/03-python-for-ai` e `01-fundamentals/04-fastapi`.

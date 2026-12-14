@@ -189,9 +189,10 @@ Para este documento não envelhecer mentindo, o que já saiu do papel:
 | Item | Onde está | Status |
 |---|---|---|
 | Prompt engineering como programação | `estagio-0/` (Fundação, módulo 2) | ✅ aula curada |
-| Engenheiro de software com IA (spec, revisão, teste) | `estagio-1/` (Bloco 1, módulo 3) | ✅ aula curada |
+| **Estágio de Python (9 aulas)** | `estagio-1/` | ✅ coleções, fluxo, funções, erros, arquivos/JSON/HTTP, classes, async, pytest + projeto |
+| Engenheiro de software com IA (spec, revisão, teste) | `estagio-2/` (Bloco 1, módulo 3) | ✅ aula curada |
 | Inglês técnico (ler doc, ler erro, escrever) | trilha `technical-english` | ✅ 6 aulas curadas |
-| Projeto por estágio (4.8) | este documento | 📋 proposto, sem aula ainda |
+| Projeto por estágio (4.8) | `estagio-1/testes-com-pytest-e-o-projeto…` (Python); demais em aberto | 🟡 1 de 4 escrito |
 | Avaliação como portão de CI (4.2) | Bloco 2, ainda não escrito | 🕒 planejado |
 | Produção + segurança + CI/CD (4.1, 4.3, 4.4) | P0 do bloco de produção | 🕒 planejado |
 
@@ -203,3 +204,6 @@ Duas observações sobre a comparação com o roadmap de 12 módulos:
   de Ciência de Dados já cobre ML com profundidade, e duplicar inflaria a trilha
   sem ensinar nada novo. A ponte ("quando usar classificador clássico em vez de
   LLM") cabe como uma seção, não como uma aula.
+- **Python** deixou de ser um tópico solto e virou estágio próprio (9 aulas, na
+  ordem de aprendizado): o roadmap do curso analisado ensina Python de verdade,
+  e a trilha antes só tinha duas aulas de "Python moderno" que assumiam base.

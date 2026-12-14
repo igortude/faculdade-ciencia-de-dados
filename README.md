@@ -72,7 +72,7 @@ que ensina a ler documentação, ler mensagem de erro e escrever no contexto de 
 | Trilha | Estágios | Progresso |
 |---|---|---|
 | 🎓 Ciência de Dados | 4 semestres, 61 tópicos | separado |
-| 🤖 Engenharia de IA | Fundação + Bloco 1 (14 tópicos no piloto) | separado |
+| 🤖 Engenharia de IA | Fundação + Python + Bloco 1 (21 tópicos no piloto) | separado |
 | 🇬🇧 Inglês técnico | 3 módulos (6 tópicos) | separado |
 
 As aulas de IA e de inglês técnico são **curadas em markdown**, escritas à mão e
