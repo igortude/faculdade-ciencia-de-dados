@@ -18,6 +18,7 @@ from app.services.mentor_context import (
     _start_directive,
     _trilha_atual,
 )
+from app.services.courses import TRILHAS_CURADAS
 
 # ---------------------------------------------------------------------------
 # System Prompts
@@ -363,10 +364,10 @@ async def generate_lesson_stream(
 
     model, system_prompt = get_mentor_model(topic, force_coder=force_coder, custom_model=custom_model)
 
-    # Na trilha de IA, tópico ainda sem aula curada cai no modelo do seletor
+    # Nas trilhas com aula curada, tópico ainda sem aula cai no modelo do seletor
     # (Arena/Claude): o 3B local repete frases e inventa exemplos fora do tema.
     if (
-        course == "ai-engineering"
+        course in TRILHAS_CURADAS
         and custom_model is None
         and settings.USE_ARENA_AI
         and settings.ARENA_API_KEY
@@ -434,10 +435,10 @@ async def validate_exercise_answer(
     Returns:
         Dict com: correct (bool), feedback (str), explanation (str), hint (str)
     """
-    # Na trilha de IA o modelo local pequeno corrige mal (aceita resposta errada
-    # e inventa justificativa). Sem modelo escolhido, usa o mesmo da aula.
+    # Nas trilhas curadas o modelo local pequeno corrige mal (aceita resposta
+    # errada e inventa justificativa). Sem modelo escolhido, usa o mesmo da aula.
     model = custom_model
-    if model is None and course == "ai-engineering" and settings.USE_ARENA_AI and settings.ARENA_API_KEY:
+    if model is None and course in TRILHAS_CURADAS and settings.USE_ARENA_AI and settings.ARENA_API_KEY:
         model = settings.ARENA_MODEL
     revisao = (
         "\n**Contexto:** esta é uma versão revisada pelo aluno DEPOIS de receber a "
@@ -498,7 +499,7 @@ async def generate_hint(
         Dict com: hint (str)
     """
     model = custom_model
-    if model is None and course == "ai-engineering" and settings.USE_ARENA_AI and settings.ARENA_API_KEY:
+    if model is None and course in TRILHAS_CURADAS and settings.USE_ARENA_AI and settings.ARENA_API_KEY:
         model = settings.ARENA_MODEL
     context = f"\n\nTentativa atual do aluno: {student_answer}" if student_answer else ""
 
@@ -542,7 +543,7 @@ async def discuss_exercise_correction(
     mentor não responder no vazio.
     """
     model = custom_model
-    if model is None and course == "ai-engineering" and settings.USE_ARENA_AI and settings.ARENA_API_KEY:
+    if model is None and course in TRILHAS_CURADAS and settings.USE_ARENA_AI and settings.ARENA_API_KEY:
         model = settings.ARENA_MODEL
 
     veredito = "correta" if correct else "incorreta"

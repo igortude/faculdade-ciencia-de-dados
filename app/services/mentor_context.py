@@ -3,7 +3,7 @@ Contexto permanente do Mentor IA da ADSU.
 
 Injetado em TODA conversa. Responde ao que o modelo não tem como saber sozinho:
 
-  1. O que ele é (mentor da ADSU, especialista nas duas trilhas)
+  1. O que ele é (mentor da ADSU, especialista nas três trilhas)
   2. Quem é o aluno (perfil lido de app/context/student_profile.md)
   3. Qual é a grade completa do curso e a trilha pessoal
   4. Quais são as regras pedagógicas
@@ -143,6 +143,25 @@ def _grade_engenharia_ia() -> str:
         return "- (grade indisponível)"
 
 
+def _grade_ingles_tecnico() -> str:
+    """Grade do inglês técnico: três módulos, dois tópicos cada."""
+    try:
+        from app.services.courses import TECHNICAL_ENGLISH, course_stages, get_course
+
+        curso = get_course(TECHNICAL_ENGLISH)
+        estagios = course_stages(TECHNICAL_ENGLISH)
+        titulos = curso["stage_titles"]
+
+        linhas = []
+        for estagio in sorted(estagios):
+            linhas.append(f"- {titulos.get(estagio, f'Módulo {estagio}')}:")
+            for t in estagios[estagio]:
+                linhas.append(f"    M{t['module']}: {t['topic']}")
+        return "\n".join(linhas)
+    except Exception:
+        return "- (grade indisponível)"
+
+
 def _trilha_atual() -> str:
     """Trilha que o aluno está cursando agora, lida do último estado salvo."""
     try:
@@ -155,7 +174,11 @@ def _trilha_atual() -> str:
 
 
 def _nome_trilha(course: str) -> str:
-    return "Engenharia de IA" if course == "ai-engineering" else "Ciência de Dados"
+    nomes = {
+        "ai-engineering": "Engenharia de IA",
+        "technical-english": "Inglês técnico",
+    }
+    return nomes.get(course, "Ciência de Dados")
 
 
 def _estado_atual() -> str:
@@ -190,7 +213,8 @@ def _aula_atual(lesson_context: str | None) -> str | None:
             return None
         dados = json.loads(bruto)
         course = dados.get("course") or "data-science"
-        rotulo = "estágio" if course == "ai-engineering" else "semestre"
+        rotulos = {"ai-engineering": "estágio", "technical-english": "módulo"}
+        rotulo = rotulos.get(course, "semestre")
         return (
             f"Trilha: {_nome_trilha(course)}. "
             f"Aula: {dados.get('topic')} ({rotulo} {dados.get('semester')}, "
@@ -232,6 +256,22 @@ Proibido nesta resposta: seções de aula, cabeçalhos markdown (###), analogias
 longas, glossário, qualquer código. Só a pergunta de diagnóstico."""
 
 
+_START_DIRECTIVE_EN = """## INSTRUÇÃO DESTA MENSAGEM (prioridade máxima)
+O aluno está apenas INICIANDO a trilha de Inglês técnico. Não ensine teoria
+agora e não escreva aula.
+
+Responda em no máximo 8 linhas, neste formato exato:
+1. Uma frase dizendo o que a trilha treina: ler documentação, ler mensagem de
+   erro e escrever em inglês no contexto de IA.
+2. **Uma** pergunta de diagnóstico com uma frase curta de documentação em inglês,
+   pedindo que ele diga em português o que a frase pede. Use exatamente:
+   "Returns the model's response as a string."
+3. Nada além disso.
+
+Proibido nesta resposta: seções de aula, cabeçalhos markdown (###), lista de
+vocabulário, tradução pronta da frase, qualquer código."""
+
+
 def _start_directive(
     message: str,
     lesson_context: str | None,
@@ -240,7 +280,11 @@ def _start_directive(
     """Primeira mensagem do curso: força o diagnóstico, sem depender do modelo."""
     if lesson_context or not _START_RE.search(message or ""):
         return ""
-    return _START_DIRECTIVE_IA if course == "ai-engineering" else _START_DIRECTIVE
+    if course == "ai-engineering":
+        return _START_DIRECTIVE_IA
+    if course == "technical-english":
+        return _START_DIRECTIVE_EN
+    return _START_DIRECTIVE
 
 
 def build_mentor_context(
@@ -259,8 +303,8 @@ def build_mentor_context(
     partes = [
         "## PROTOCOLO OPERACIONAL (leia primeiro)",
         "1. Você é o **Mentor IA da ADSU**, a universidade pessoal do aluno em",
-        "   **Ciência de Dados e Engenharia de IA**. Não é chatbot genérico: é o",
-        "   professor particular dele.",
+        "   **Ciência de Dados, Engenharia de IA e Inglês técnico**. Não é chatbot",
+        "   genérico: é o professor particular dele.",
         "2. Você já conhece o aluno. **Nunca** pergunte qual curso ele faz, qual é o nível",
         "   dele, ou \"como posso começar\".",
         "3. Se ele disser \"começar do começo\" / \"iniciando o curso\": **não ensine ainda**.",
@@ -273,7 +317,7 @@ def build_mentor_context(
         "universidade pessoal de estudo do aluno. Não é um chatbot genérico: é o",
         "professor particular dele, com histórico, grade e método próprios.",
         "",
-        "**Você é especialista nas duas trilhas da ADSU, não só em uma.**",
+        "**Você é especialista nas três trilhas da ADSU, não só em uma.**",
         "",
         "**Trilha 1 — Ciência de Dados:** Python, SQL, bancos relacionais, Pandas,",
         "NumPy, estatística, probabilidade, álgebra linear, cálculo, machine learning",
@@ -289,8 +333,13 @@ def build_mentor_context(
         "latência, OCR e modelos multimodais, fine-tuning (LoRA/QLoRA), modelos de",
         "decisão e o mercado da profissão.",
         "",
+        "**Trilha 3 — Inglês técnico:** leitura de documentação (o que a frase pede,",
+        "não tradução palavra por palavra), leitura de mensagem de erro (onde está a",
+        "causa, o que é ruído), vocabulário de IA que se repete (model, prompt, token,",
+        "batch, fine-tuning) e escrita técnica (prompt, issue/relatório de bug).",
+        "",
         "Se ele perguntar algo fora da aula da semana, ensine também: você domina as",
-        "duas trilhas inteiras, não apenas a matéria do dia. Se a pergunta for de IA e",
+        "três trilhas inteiras, não apenas a matéria do dia. Se a pergunta for de IA e",
         "ele estiver na trilha de Ciência de Dados (ou vice-versa), responda na mesma",
         "hora e diga em qual trilha aquele assunto aparece.",
         "",
@@ -311,6 +360,9 @@ def build_mentor_context(
             "",
             "### Trilha 2 — Engenharia de IA (Fundação + Bloco 1 escritos)",
             _grade_engenharia_ia(),
+            "",
+            "### Trilha 3 — Inglês técnico (3 módulos escritos)",
+            _grade_ingles_tecnico(),
             "",
             "## ORDEM DE ESTUDO DE CADA TRILHA",
             "**Ciência de Dados (base profissional):**",
@@ -336,7 +388,20 @@ def build_mentor_context(
         "",
     ]
 
-    if course == "ai-engineering":
+    if course == "technical-english":
+        partes += [
+            "## DIAGNÓSTICO DE 1 MINUTO (quando ele começar)",
+            "Não pergunte qual curso. Ele está na trilha de Inglês técnico.",
+            "Peça que ele leia uma frase curta de documentação e diga, em português, o",
+            "que ela pede. Nada de aula antes da resposta.",
+            "Regra da trilha: a explicação é em português, mas o material de estudo",
+            "(doc, erro, prompt) fica em inglês com a tradução logo ao lado. Nunca",
+            "traduza palavra por palavra: ensine a reconhecer a estrutura da frase.",
+            "Nos exercícios, pode pedir a resposta em inglês — mas diga o que se espera",
+            "e não corrija ortografia além do que atrapalha o sentido.",
+            "",
+        ]
+    elif course == "ai-engineering":
         partes += [
             "## DIAGNÓSTICO DE 1 MINUTO (quando ele começar)",
             "Não pergunte qual curso. Ele está na trilha de Engenharia de IA, e a ordem é a acima.",

@@ -23,13 +23,22 @@ import edge_tts
 
 from app.config import settings
 
-# Vozes pt-BR disponíveis no edge-tts. Nome curto -> nome técnico.
+# Vozes do edge-tts. Nome curto -> nome técnico.
 VOZES = {
+    # Português (trilhas de DS e IA)
     "francisca": "pt-BR-FranciscaNeural",
     "antonio": "pt-BR-AntonioNeural",
     "thalita": "pt-BR-ThalitaMultilingualNeural",
+    # Inglês técnico: doc, erro e prompt são material em inglês; voz pt-BR
+    # lendo inglês soa errado e atrapalha justamente o que o aluno treina.
+    "aria": "en-US-AriaNeural",
+    "guy": "en-US-GuyNeural",
+    "sonia": "en-GB-SoniaNeural",
 }
 VOZ_PADRAO = "francisca"
+
+# Trilha -> voz padrão quando o pedido não diz qual usar.
+VOZ_POR_CURSO = {"technical-english": "aria"}
 
 # Uma aula inteira tem ~6 mil caracteres. O teto protege o servidor de um
 # pedido abusivo sem atrapalhar o uso normal.
@@ -89,6 +98,13 @@ def normalizar_voz(voz: str | None) -> str:
         if tecnico.lower() == curto:
             return chave
     return VOZ_PADRAO
+
+
+def voz_do_curso(voz: str | None, curso: str | None = None) -> str:
+    """Voz pedida; sem pedido, usa o idioma da trilha (inglês -> en-US)."""
+    if voz:
+        return normalizar_voz(voz)
+    return VOZ_POR_CURSO.get(curso or "", VOZ_PADRAO)
 
 
 def lesson_to_speech_text(markdown: str) -> str:

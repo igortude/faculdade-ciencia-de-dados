@@ -32,10 +32,10 @@ As capturas usam dados de demonstração e o modelo local `qwen2.5-coder:3b`.
 ## O que tem dentro
 
 - **Mentor IA com contexto permanente** — sabe quem é o aluno, o nível real, a
-  grade inteira das duas trilhas e em qual aula ele está. Não pergunta "qual
-  curso você quer fazer?". É especialista em **Ciência de Dados e Engenharia de
-  IA**: responde sobre LLMs, RAG e agentes mesmo quando a aula do dia é de
-  pandas, e diz em qual trilha cada assunto aparece.
+  grade inteira das três trilhas e em qual aula ele está. Não pergunta "qual
+  curso você quer fazer?". É especialista em **Ciência de Dados, Engenharia de
+  IA e Inglês técnico**: responde sobre LLMs, RAG e agentes mesmo quando a aula
+  do dia é de pandas, e diz em qual trilha cada assunto aparece.
 - **Aulas em 9 seções** — objetivo, conceito intuitivo, técnica, código
   comentado, output esperado, exercício guiado, exercício independente, revisão
   e próximo passo.
@@ -63,26 +63,33 @@ As capturas usam dados de demonstração e o modelo local `qwen2.5-coder:3b`.
 - **Guia de primeiro contato** — apresentação que abre sozinha na primeira vez
   e ensina o método, a rotina e o plano de 90 dias.
 
-## Duas trilhas
+## Três trilhas
 
-A ADSU começou como curso de **Ciência de Dados**. Agora ela também hospeda uma
-segunda trilha, **Engenharia de IA**, adaptada para quem nunca estudou IA.
+A ADSU começou como curso de **Ciência de Dados**. Agora ela também hospeda
+**Engenharia de IA**, adaptada para quem nunca estudou IA, e **Inglês técnico**,
+que ensina a ler documentação, ler mensagem de erro e escrever no contexto de IA.
 
 | Trilha | Estágios | Progresso |
 |---|---|---|
 | 🎓 Ciência de Dados | 4 semestres, 61 tópicos | separado |
 | 🤖 Engenharia de IA | Fundação + Bloco 1 (12 tópicos no piloto) | separado |
+| 🇬🇧 Inglês técnico | 3 módulos (6 tópicos) | separado |
 
-As aulas da trilha de IA são **curadas em markdown**, escritas à mão e
-versionadas em `app/content/ai-engineering/`. Motivo: o modelo local pequeno
-repetia frases e inventava exemplos fora do tema. O arquivo curado é servido
-direto (resposta imediata, sem custo de geração); o mentor continua atuando no
-chat, e você pode escolher qual modelo responde — inclusive os routers da
-Arena.ai.
+As aulas de IA e de inglês técnico são **curadas em markdown**, escritas à mão e
+versionadas em `app/content/`. Motivo: o modelo local pequeno repetia frases e
+inventava exemplos fora do tema. O arquivo curado é servido direto (resposta
+imediata, sem custo de geração); o mentor continua atuando no chat, e você pode
+escolher qual modelo responde — inclusive os routers da Arena.ai.
 
-Quando um tópico ainda não tem aula curada, a trilha de IA usa o modelo do
+O inglês técnico tem uma regra própria: a **explicação é em português**, mas o
+material de estudo (doc, erro, prompt) aparece em inglês com a tradução logo ao
+lado — sem traduzir palavra por palavra. A narração usa vozes `en-US`/`en-GB`
+(Aria, Guy, Sonia), escolhidas automaticamente ao entrar na trilha.
+
+Quando um tópico ainda não tem aula curada, as trilhas curadas usam o modelo do
 seletor em vez do modelo local pequeno. O teste `test_curated.py` falha se
-algum tópico da trilha ficar sem aula escrita ou sem as 9 seções.
+algum tópico de trilha curada ficar sem aula escrita, sem as 9 seções ou sem
+tradução ao lado nos textos em inglês.
 
 ## Stack
 
@@ -137,7 +144,7 @@ Sem esse arquivo o mentor funciona, mas deixa de personalizar nível e trilha.
 ```
 app/
   context/            # perfil do aluno (privado) + exemplo
-  content/            # aulas curadas em markdown (trilha de Engenharia de IA)
+  content/            # aulas curadas em markdown (trilhas de IA e inglês)
   routers/            # endpoints FastAPI
   services/           # mentor, LLM, memória, aulas, quizzes, projetos
   static/             # front-end

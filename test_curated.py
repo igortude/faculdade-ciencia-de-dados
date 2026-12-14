@@ -1,12 +1,20 @@
 """
-Testes das aulas curadas da trilha de Engenharia de IA.
+Testes das aulas curadas (Engenharia de IA e Inglês técnico).
 
 O objetivo é impedir aula "meio pronta": se um tópico da trilha não tiver
 markdown curado, ou se o markdown não tiver as 9 seções que o frontend usa para
 extrair exercícios, o teste falha.
 """
-from app.services.courses import AI_ENGINEERING, course_stages
+import pytest
+
+from app.services.courses import (
+    AI_ENGINEERING,
+    DATA_SCIENCE,
+    TECHNICAL_ENGLISH,
+    course_stages,
+)
 from app.services.curated import (
+    CURATED_DIRS,
     curated_path,
     load_curated,
     sse_frames,
@@ -35,30 +43,47 @@ def test_slug_matches_router_normalization():
         "O que é um Engenheiro de IA (e o que ele NÃO é)",
         "JSON e saídas estruturadas: fazendo a IA responder em formato fixo",
         "Fundamentos de LLMs: a física do modelo, explicada devagar",
+        "Como ler a documentação em inglês sem traduzir palavra por palavra",
+        "Os erros que você vai ver toda semana: KeyError, ValueError e Timeout",
     ]
     for topic in exemplos:
         assert topic_slug(topic) == normalize_topic_id(topic)
 
 
-def test_every_ai_topic_has_curated_lesson():
-    """Nenhum tópico da trilha pode ficar sem aula escrita."""
+@pytest.mark.parametrize("course", sorted(CURATED_DIRS))
+def test_every_curated_topic_has_lesson(course):
+    """Nenhum tópico de trilha curada pode ficar sem aula escrita."""
     faltando = []
-    for stage, topics in course_stages(AI_ENGINEERING).items():
+    for stage, topics in course_stages(course).items():
         for t in topics:
-            if curated_path(AI_ENGINEERING, stage, t["topic"]) is None:
-                faltando.append(f"estagio-{stage}/{topic_slug(t['topic'])}.md")
+            if curated_path(course, stage, t["topic"]) is None:
+                faltando.append(f"{course}/estagio-{stage}/{topic_slug(t['topic'])}.md")
     assert not faltando, "Aulas curadas faltando:\n" + "\n".join(faltando)
 
 
-def test_curated_lessons_have_nine_sections_and_glossary():
+@pytest.mark.parametrize("course", sorted(CURATED_DIRS))
+def test_curated_lessons_have_nine_sections_and_glossary(course):
     """Cada aula precisa das 9 seções e de um glossário para iniciante."""
-    for stage, topics in course_stages(AI_ENGINEERING).items():
+    for stage, topics in course_stages(course).items():
         for t in topics:
-            body = load_curated(AI_ENGINEERING, stage, t["topic"])
+            body = load_curated(course, stage, t["topic"])
             assert body, f"Sem conteúdo: {t['topic']}"
             for header in NINE_SECTIONS:
                 assert header in body, f"{t['topic']}: falta '{header}'"
             assert "Glossário do módulo" in body, f"{t['topic']}: falta glossário"
+
+
+def test_english_lessons_put_translation_beside_the_english():
+    """
+    A regra da trilha: explicação em português, material em inglês com a
+    tradução ao lado. Sem isso, o aluno volta a traduzir palavra por palavra.
+    """
+    minimo = 4
+    for stage, topics in course_stages(TECHNICAL_ENGLISH).items():
+        for t in topics:
+            body = load_curated(TECHNICAL_ENGLISH, stage, t["topic"])
+            pares = body.count("→ *")
+            assert pares >= minimo, f"{t['topic']}: só {pares} traduções ao lado (mínimo {minimo})"
 
 
 def test_data_science_has_no_curated_lessons():
@@ -68,11 +93,9 @@ def test_data_science_has_no_curated_lessons():
 
 def test_courses_do_not_share_topic_slugs():
     """
-    O progresso é chaveado só pelo slug do tópico. Se as duas trilhas tiverem
-    o mesmo slug, concluir uma aula marcaria a outra também.
+    O progresso é chaveado só pelo slug do tópico. Se duas trilhas tiverem o
+    mesmo slug, concluir uma aula marcaria a outra também.
     """
-    from app.services.courses import DATA_SCIENCE
-
     def slugs(course):
         return {
             topic_slug(t["topic"])
@@ -80,8 +103,12 @@ def test_courses_do_not_share_topic_slugs():
             for t in topics
         }
 
-    colisoes = slugs(DATA_SCIENCE) & slugs(AI_ENGINEERING)
-    assert not colisoes, f"Slugs repetidos entre trilhas: {sorted(colisoes)}"
+    trilhas = [DATA_SCIENCE, AI_ENGINEERING, TECHNICAL_ENGLISH]
+    vistos: dict[str, str] = {}
+    for curso in trilhas:
+        for slug in slugs(curso):
+            assert slug not in vistos, f"Slug '{slug}' repetido em {vistos[slug]} e {curso}"
+            vistos[slug] = curso
 
 
 def test_sse_frames_escape_newlines_and_finish():

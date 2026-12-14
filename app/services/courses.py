@@ -2,9 +2,10 @@
 Registro de trilhas (cursos) da ADSU.
 
 A ADSU nasceu como universidade pessoal de **Ciência de Dados**. Agora ela
-também hospeda uma segunda trilha, **Engenharia de IA**, adaptada para quem
-nunca estudou IA — baseada no roadmap open source
-`caio-moliveira/ai-engineer-roadmap`.
+também hospeda duas trilhas próprias: **Engenharia de IA**, adaptada para quem
+nunca estudou IA (baseada no roadmap open source
+`caio-moliveira/ai-engineer-roadmap`), e **Inglês técnico**, que ensina a ler
+documentação, entender erros e escrever em inglês no contexto de IA.
 
 Cada trilha é uma grade `{estágio: [tópicos]}`. Para Ciência de Dados o
 "estágio" é o semestre (1-4). Para Engenharia de IA, o estágio 0 é a Fundação
@@ -20,7 +21,12 @@ from app.services.lesson_generator import SUGGESTED_TOPICS
 
 DATA_SCIENCE = "data-science"
 AI_ENGINEERING = "ai-engineering"
+TECHNICAL_ENGLISH = "technical-english"
 DEFAULT_COURSE = DATA_SCIENCE
+
+# Trilhas com aula escrita à mão (e, por isso, com professor melhor no chat:
+# o modelo pequeno inventa demais nesses assuntos).
+TRILHAS_CURADAS = {AI_ENGINEERING, TECHNICAL_ENGLISH}
 
 
 # ---------------------------------------------------------------------------
@@ -51,6 +57,53 @@ AI_ENGINEERING_TOPICS: dict[int, list[dict]] = {
 }
 
 
+# ---------------------------------------------------------------------------
+# Inglês técnico — ler documentação, ler erro e escrever
+# ---------------------------------------------------------------------------
+# A aula é em português (explicar em língua nativa é o que destrava), mas todo
+# o material de estudo — trechos de doc, mensagens de erro, prompts — aparece em
+# inglês com a tradução ao lado. Sem isso, o aluno traduz palavra por palavra e
+# desiste na primeira doc.
+TECHNICAL_ENGLISH_TOPICS: dict[int, list[dict]] = {
+    1: [
+        {
+            "topic": "Como ler a documentação em inglês sem traduzir palavra por palavra",
+            "module": 1,
+            "icon": "📖",
+        },
+        {
+            "topic": "As palavras que mais aparecem na documentação de IA: model, prompt, token, batch",
+            "module": 2,
+            "icon": "🔤",
+        },
+    ],
+    2: [
+        {
+            "topic": "Como ler uma mensagem de erro em inglês: da última linha à causa",
+            "module": 1,
+            "icon": "🧯",
+        },
+        {
+            "topic": "Os erros que você vai ver toda semana: KeyError, ValueError e Timeout",
+            "module": 2,
+            "icon": "🚨",
+        },
+    ],
+    3: [
+        {
+            "topic": "Escrever um prompt em inglês: contexto, tarefa e formato",
+            "module": 1,
+            "icon": "✍️",
+        },
+        {
+            "topic": "Escrever um relato de bug em inglês: sintoma, passos e esperado",
+            "module": 2,
+            "icon": "🐞",
+        },
+    ],
+}
+
+
 COURSES: dict[str, dict] = {
     DATA_SCIENCE: {
         "id": DATA_SCIENCE,
@@ -72,6 +125,19 @@ COURSES: dict[str, dict] = {
             1: "Bloco 1: Fundamentos da Engenharia de IA",
         },
         "stages": AI_ENGINEERING_TOPICS,
+    },
+    TECHNICAL_ENGLISH: {
+        "id": TECHNICAL_ENGLISH,
+        "title": "Inglês técnico",
+        "subtitle": "Ler doc, ler erro e escrever — com a tradução ao lado",
+        "pedagogy": "technical_english",
+        "stage_label": "Módulo",
+        "stage_titles": {
+            1: "Módulo 1: ler documentação",
+            2: "Módulo 2: ler mensagens de erro",
+            3: "Módulo 3: escrever em inglês técnico",
+        },
+        "stages": TECHNICAL_ENGLISH_TOPICS,
     },
 }
 

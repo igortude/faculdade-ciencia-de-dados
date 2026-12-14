@@ -332,6 +332,7 @@ class LessonViewer {
                 this.course = this.courseSelect.value;
                 localStorage.setItem('adsu_selected_course', this.course);
                 this.loadSuggestedTopics();
+                this.syncVoiceOptions(this.course);
                 // Mantém o painel na mesma trilha do seletor
                 this.app.loadStudentProgress();
                 this.app.loadSuggestNext();
@@ -339,10 +340,11 @@ class LessonViewer {
         }
 
         if (this.voiceSelect) {
-            const vozSalva = localStorage.getItem('adsu_lesson_voice') || 'francisca';
-            this.voiceSelect.value = vozSalva;
+            // A voz depende do idioma da trilha: narração em inglês com voz de
+            // português atrapalha justamente a aula de inglês técnico.
+            this.syncVoiceOptions(this.course);
             this.voiceSelect.addEventListener('change', () => {
-                localStorage.setItem('adsu_lesson_voice', this.voiceSelect.value);
+                localStorage.setItem(this.chaveVoz(this.course), this.voiceSelect.value);
                 // Voz nova = áudio novo: descarta o atual e pede a geração
                 this.stopAudio();
                 this.aquecerAudio();
@@ -583,8 +585,32 @@ class LessonViewer {
             course: this.currentCourse || this.course,
             semester: this.currentSemester ?? 0,
             topic: this.currentTopic || '',
-            voice: voz || (this.voiceSelect && this.voiceSelect.value) || 'francisca'
+            voice: voz || this.vozAtual()
         });
+    }
+
+    // Cada trilha guarda a própria voz: quem ouve IA em português e inglês
+    // técnico em inglês não quer trocar a voz a cada mudança de trilha.
+    chaveVoz(curso) {
+        return `adsu_lesson_voice_${curso || this.course || 'data-science'}`;
+    }
+
+    vozAtual() {
+        if (this.voiceSelect && this.voiceSelect.value) return this.voiceSelect.value;
+        return this.course === 'technical-english' ? 'aria' : 'francisca';
+    }
+
+    syncVoiceOptions(curso) {
+        if (!this.voiceSelect) return;
+        const ingles = (curso || this.course) === 'technical-english';
+        const vozes = ingles
+            ? [['aria', 'Voz: Aria (en-US)'], ['guy', 'Voz: Guy (en-US)'], ['sonia', 'Voz: Sonia (en-GB)']]
+            : [['francisca', 'Voz: Francisca'], ['antonio', 'Voz: Antônio'], ['thalita', 'Voz: Thalita']];
+        this.voiceSelect.innerHTML = vozes
+            .map(([valor, rotulo]) => `<option value="${valor}">${rotulo}</option>`)
+            .join('');
+        const salva = localStorage.getItem(this.chaveVoz(curso || this.course));
+        this.voiceSelect.value = vozes.some(([valor]) => valor === salva) ? salva : vozes[0][0];
     }
 
     aquecerAudio() {
@@ -631,7 +657,7 @@ class LessonViewer {
             return;
         }
 
-        const voz = (this.voiceSelect && this.voiceSelect.value) || 'francisca';
+        const voz = this.vozAtual();
 
         // Aula curada é narrada pelo servidor, em streaming.
         const params = this.audioParams(voz);
@@ -727,6 +753,7 @@ class LessonViewer {
         this.generatedContent = '';
         this.extractedExercises = [];
         this.currentSemester = semester;
+        this.syncVoiceOptions(activeCourse);
         this.stopAudio();
         
         // Show loading / active view
@@ -1801,7 +1828,9 @@ class AdsuApp {
             if (data.found && data.topic) {
                 if (titleEl) titleEl.innerText = data.topic.topic || data.topic.id || 'Próximo tópico';
                 if (subEl) {
-                    const rotulo = data.course === 'ai-engineering' ? 'Estágio' : 'Semestre';
+                    const rotulo = data.course === 'technical-english'
+                        ? 'Módulo'
+                        : (data.course === 'ai-engineering' ? 'Estágio' : 'Semestre');
                     subEl.innerText = `${rotulo} ${data.semester}`;
                 }
             } else {
@@ -1826,7 +1855,7 @@ class AdsuApp {
         let semester = 1;
         let module = 1;
         if (subEl && subEl.innerText) {
-            const semMatch = subEl.innerText.match(/Semestre\s+(\d+)/i);
+            const semMatch = subEl.innerText.match(/(?:Semestre|Estágio|Módulo)\s+(\d+)/i);
             if (semMatch) {
                 semester = parseInt(semMatch[1]);
             }
@@ -1838,7 +1867,7 @@ class AdsuApp {
             if (topicInput) {
                 topicInput.value = topic;
             }
-            window.lessonsManager.generateLesson(topic, semester, module, 'data-science');
+            window.lessonsManager.generateLesson(topic, semester, module, this.currentCourse());
         }
     }
 

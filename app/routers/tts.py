@@ -38,6 +38,7 @@ from app.services.tts_service import (
     registrar_audio,
     remover_audio,
     stream_audio,
+    voz_do_curso,
 )
 
 router = APIRouter(prefix="/api", tags=["tts"])
@@ -152,7 +153,7 @@ async def preparar_narracao(
     if not texto:
         return {"preparando": False, "motivo": "aula sem texto falável"}
 
-    voz = normalizar_voz(voice)
+    voz = voz_do_curso(voice, course)
     pronto = audio_pronto(texto, voz)
     registrar_audio(texto, voz, rotulo=topic, curso=course)
     if not pronto:
@@ -189,7 +190,7 @@ async def narracao_pronta(
     if not texto:
         return {"pronto": False}
 
-    return {"pronto": audio_pronto(texto, voice)}
+    return {"pronto": audio_pronto(texto, voz_do_curso(voice, course))}
 
 
 @router.get("/tts/lesson")
@@ -216,7 +217,7 @@ async def narrar_aula(
     if not texto:
         raise HTTPException(status_code=422, detail="A aula não tem texto falável.")
 
-    voz = normalizar_voz(voice)
+    voz = voz_do_curso(voice, course)
     registrar_audio(texto, voz, rotulo=topic, curso=course)
     cacheado = caminho_cache(texto, voz)
     if cacheado.exists() and cacheado.stat().st_size > 1024:

@@ -103,7 +103,25 @@ def build_lesson_prompt(
         ),
     }
 
-    if course == "ai-engineering":
+    if course == "technical-english":
+        # Trilha de inglês técnico: aula em português, material em inglês.
+        stage_name = "Módulo"
+        course_label = "da trilha de Inglês técnico (leitura, erro e escrita)"
+        domain = "Inglês técnico para IA"
+        pedagogy_instruction = (
+            "Nível do Aluno: sabe pouco inglês, mas já programa um pouco.\n"
+            "- Explique SEMPRE em português; o material de estudo (trechos de doc, "
+            "mensagens de erro, prompts) fica em inglês.\n"
+            "- Ao citar uma frase em inglês, coloque a tradução logo ao lado, em uma "
+            "linha separada, e destaque as palavras-chave da estrutura.\n"
+            "- Nunca traduza palavra por palavra: ensine a reconhecer o que a frase "
+            "pede (verbo, objeto, condição).\n"
+            "- Nos exercícios, pode pedir resposta em inglês, mas diga o que se espera "
+            "e não cobre ortografia além do que muda o sentido.\n"
+            "- Dentro de '📚 Explicação Técnica', inclua a subseção '### 🧾 Glossário do módulo' "
+            "com os termos novos, um por linha, com tradução curta."
+        )
+    elif course == "ai-engineering":
         # Trilha de Engenharia de IA, adaptada para quem nunca estudou IA.
         stage_name = "Estágio"
         course_label = "da trilha de Engenharia de IA (adaptada para iniciante absoluto)"
@@ -154,7 +172,7 @@ def build_lesson_prompt(
     # programação. Exigir 10 linhas de código força o modelo a inventar um
     # exemplo fora do assunto (já aconteceu: aula sobre a profissão virou
     # regressão com pandas), então a seção fica opcional/ilustrativa.
-    if course == "ai-engineering" and lesson_type != LessonType.CODING:
+    if course in ("ai-engineering", "technical-english") and lesson_type != LessonType.CODING:
         code_section = (
             "[Se o tópico NÃO for de programação, escreva um exemplo mínimo (2 a 5 linhas) "
             "que ilustre a ideia — pode ser pseudocódigo, uma chamada simples ou uma tabela. "
@@ -175,7 +193,7 @@ def build_lesson_prompt(
             "executado. Use bloco de código markdown.]"
         )
 
-    if course == "ai-engineering":
+    if course in ("ai-engineering", "technical-english"):
         explanation_section = (
             "[Explique em linguagem simples, do mais fácil ao mais difícil. Termine esta seção "
             "com um bloco exatamente assim:\n"

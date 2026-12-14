@@ -1,12 +1,12 @@
 """
-Aulas curadas da trilha de Engenharia de IA.
+Aulas curadas das trilhas próprias (Engenharia de IA e Inglês técnico).
 
 O mentor local é um modelo pequeno: em teste ele repetiu frases, ignorou o
 glossário e inventou um exercício de pandas num tópico conceitual. Por isso as
-aulas desta trilha são escritas à mão, em markdown, e servidas prontas. O modelo
-continua atuando como tutor no chat — onde ele é bom — em vez de autor.
+aulas destas trilhas são escritas à mão, em markdown, e servidas prontas. O
+modelo continua atuando como tutor no chat — onde ele é bom — em vez de autor.
 
-Formato do arquivo: app/content/ai-engineering/estagio-<N>/<slug-do-topico>.md
+Formato do arquivo: app/content/<curso>/estagio-<N>/<slug-do-topico>.md
 O slug é o mesmo usado pelo progresso (minúsculo, sem acento, com hífens).
 """
 from __future__ import annotations
@@ -16,9 +16,17 @@ import unicodedata
 from pathlib import Path
 
 CONTENT_DIR = Path(__file__).resolve().parent.parent / "content"
-AI_CONTENT_DIR = CONTENT_DIR / "ai-engineering"
 
+# Trilhas com aula escrita à mão. A de Ciência de Dados continua sendo gerada
+# pelo mentor, então não aparece aqui.
+CURATED_DIRS: dict[str, Path] = {
+    "ai-engineering": CONTENT_DIR / "ai-engineering",
+    "technical-english": CONTENT_DIR / "technical-english",
+}
+
+# Compatibilidade: código antigo importa AI_CONTENT_DIR/CURATED_COURSE.
 CURATED_COURSE = "ai-engineering"
+AI_CONTENT_DIR = CURATED_DIRS[CURATED_COURSE]
 
 
 def topic_slug(topic: str) -> str:
@@ -31,9 +39,10 @@ def topic_slug(topic: str) -> str:
 
 def curated_path(course: str, stage: int, topic: str) -> Path | None:
     """Caminho da aula curada, se ela existir para este tópico."""
-    if course != CURATED_COURSE:
+    raiz = CURATED_DIRS.get(course)
+    if raiz is None:
         return None
-    path = AI_CONTENT_DIR / f"estagio-{stage}" / f"{topic_slug(topic)}.md"
+    path = raiz / f"estagio-{stage}" / f"{topic_slug(topic)}.md"
     return path if path.is_file() else None
 
 
