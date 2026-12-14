@@ -44,7 +44,8 @@ O app aparece no menu do sistema por um arquivo **fora do repositório**:
 
 ```
 ~/.local/share/applications/adsu.desktop   →   Name=ADSU — AI & Data Skills University
-~/.local/bin/adsu-open.sh                  →   sobe o serviço e abre o navegador
+~/.local/bin/adsu-open.sh                  →   sobe o serviço e abre a janela
+~/.local/bin/adsu-window                   →   janela própria (WebKitGTK)
 ```
 
 Consequência prática: mudar nome/descrição no repositório **não** altera o
@@ -57,6 +58,31 @@ update-desktop-database ~/.local/share/applications
 
 A janela aberta pelo atalho usa o `<title>` de `app/static/index.html`; é por
 isso que existem dois lugares para o mesmo nome.
+
+### Ícone na dock
+
+O atalho não abre uma aba do navegador: ele chama `adsu-window`, uma janela
+WebKitGTK que se identifica como o aplicativo `adsu` (`app_id`/`WM_CLASS`). É
+essa identidade que faz a dock casar a janela com `adsu.desktop` e mostrar o
+ícone da ADSU — uma aba comum herdaria o ícone do navegador.
+
+- `StartupWMClass=adsu` no `.desktop` precisa casar com o `app_id` da janela.
+- O atalho sobe a janela como unidade systemd de usuário (`adsu-window.service`),
+  então ela não morre junto com o processo que a abriu; abrir de novo só foca a
+  janela existente.
+- O ícone é procurado como `adsu` no tema `hicolor`; se o diretório do usuário
+  não tiver `index.theme`, o ícone não é encontrado (há cópia em
+  `~/.local/share/pixmaps/adsu.png` como alternativa).
+- Sem WebKitGTK instalado, `adsu-open.sh` cai de volta para `xdg-open`.
+- Opcional: para a janela abrir maximizada no Umbriel, adicionar em
+  `~/.config/umbriel/config.toml`:
+
+```toml
+[[window_rule]]
+match.app_id = "^adsu$"
+default_maximize = true
+```
+
 
 ## Verificação
 
