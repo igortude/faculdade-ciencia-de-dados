@@ -40,6 +40,7 @@ AI_ENGINEERING_TOPICS: dict[int, list[dict]] = {
     0: [
         {"topic": "O que é um Engenheiro de IA (e o que ele NÃO é)", "module": 1, "icon": "🧭"},
         {"topic": "Como um LLM funciona sem matemática: tokens, contexto e alucinação", "module": 1, "icon": "🧩"},
+        {"topic": "Prompt engineering como programação: template, exemplos e teste", "module": 2, "icon": "✍️"},
         {"topic": "Python moderno para IA: ambiente, tipos e organização do código", "module": 2, "icon": "🐍"},
         {"topic": "O que é uma API e por que a IA conversa por HTTP", "module": 2, "icon": "🔌"},
         {"topic": "JSON e saídas estruturadas: fazendo a IA responder em formato fixo", "module": 3, "icon": "📦"},
@@ -49,6 +50,7 @@ AI_ENGINEERING_TOPICS: dict[int, list[dict]] = {
     1: [
         {"topic": "A profissão de Engenheiro de IA: o dia a dia e o mercado", "module": 1, "icon": "💼"},
         {"topic": "Fundamentos de LLMs: a física do modelo, explicada devagar", "module": 2, "icon": "🤖"},
+        {"topic": "Engenheiro de software com IA: spec, revisão e teste", "module": 3, "icon": "🧑‍💻"},
         {"topic": "Python moderno para IA na prática: async, tipagem e arquitetura", "module": 3, "icon": "⚙️"},
         {"topic": "FastAPI: seu primeiro backend de IA que responde em HTTP", "module": 4, "icon": "🚀"},
         {"topic": "Modelagem de dados: contratos e saídas estruturadas com JSON Schema", "module": 5, "icon": "📐"},

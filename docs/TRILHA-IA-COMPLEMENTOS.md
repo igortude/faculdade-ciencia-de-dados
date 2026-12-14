@@ -116,6 +116,23 @@ copiam o final do contexto.
 Só 2 arquivos citam voz. Relevante se o objetivo for atendimento/telefonia:
 STT → LLM → TTS em streaming, interrupção, orçamento de latência.
 
+**4.8 Projeto por estágio (o "capstone" que o roadmap não tem)**
+O roadmap entrega aulas e exercícios, mas nenhum **entregável**: o aluno termina
+o Bloco 1 sem nada que possa mostrar. Um segundo roadmap analisado em 14/12/2026
+(Coders University, 12 módulos) resolve isso prometendo "12 projetos" — o número
+é marketing, a ideia é certa. Proposta enxuta, um projeto por estágio:
+
+| Estágio | Projeto | Prova |
+|---|---|---|
+| Fundação | script que chama uma API de modelo e devolve JSON validado | roda com 5 casos e mostra taxa de acerto |
+| Bloco 1 | backend FastAPI com banco híbrido (SQLite + vetorial) | endpoint responde e o README mostra curl + custo |
+| Bloco 2 (RAG) | RAG sobre um acervo próprio | pergunta real respondida com citação da fonte |
+| Bloco 3 (agentes) | agente com 2 tools e limite de passos | task concluída com log de cada passo |
+
+Critério de "pronto" igual para todos: **URL ou comando de execução, README de
+5 linhas e custo medido**. É isso que ocupa o lugar de "experiência" na primeira
+entrevista, quando só 6% das vagas são entry-level.
+
 ### P2 — depois do primeiro emprego
 
 - **System design para IA** (pergunta clássica de entrevista sênior).
@@ -157,6 +174,32 @@ porque aí a economia de token e latência é real.
   contratos de tool, estado, eval e guardrail como sistema.
 - `caio-moliveira/ai-engineer-roadmap`, HEAD `2026-11-24` — contagem de linhas
   e busca por termo em todos os `.md` de conteúdo.
+- Coders University, *roadmap de 12 módulos* (imagem de 14/12/2026) — usado só
+  para comparar cobertura; as descrições dos módulos não estavam legíveis.
 
 > Números de mercado são de uma amostra de vagas dos EUA; servem para ordenar
 > prioridade, não como promessa de contratação no Brasil.
+
+---
+
+## 7. O que já foi escrito depois deste levantamento
+
+Para este documento não envelhecer mentindo, o que já saiu do papel:
+
+| Item | Onde está | Status |
+|---|---|---|
+| Prompt engineering como programação | `estagio-0/` (Fundação, módulo 2) | ✅ aula curada |
+| Engenheiro de software com IA (spec, revisão, teste) | `estagio-1/` (Bloco 1, módulo 3) | ✅ aula curada |
+| Inglês técnico (ler doc, ler erro, escrever) | trilha `technical-english` | ✅ 6 aulas curadas |
+| Projeto por estágio (4.8) | este documento | 📋 proposto, sem aula ainda |
+| Avaliação como portão de CI (4.2) | Bloco 2, ainda não escrito | 🕒 planejado |
+| Produção + segurança + CI/CD (4.1, 4.3, 4.4) | P0 do bloco de produção | 🕒 planejado |
+
+Duas observações sobre a comparação com o roadmap de 12 módulos:
+
+- **"Prompt engineering" e "Engenharia de software com IA"** eram as duas únicas
+  lacunas reais de conteúdo que ele apontava — as duas viraram aula nesta rodada.
+- **"Machine Learning do Zero"** não entrou na trilha de IA de propósito: a trilha
+  de Ciência de Dados já cobre ML com profundidade, e duplicar inflaria a trilha
+  sem ensinar nada novo. A ponte ("quando usar classificador clássico em vez de
+  LLM") cabe como uma seção, não como uma aula.
