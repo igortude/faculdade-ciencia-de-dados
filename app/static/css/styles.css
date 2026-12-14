@@ -499,6 +499,230 @@ body {
     font-weight: 500;
 }
 
+/* Áudio das aulas (cache de narração) */
+.audio-cache-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.audio-cache-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.audio-cache-resumo {
+    font-family: 'Geist', sans-serif;
+    font-size: 17px;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+.audio-cache-hint {
+    font-size: 13px;
+    color: var(--text-muted);
+    max-width: 60ch;
+}
+
+.audio-cache-hint code {
+    font-family: 'Geist Mono', monospace;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.audio-cache-acoes {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.audio-cache-limite-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+.audio-cache-limite-row input {
+    width: 110px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    font-family: 'Geist Mono', monospace;
+}
+
+.audio-cache-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.audio-cache-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border-color);
+}
+
+.audio-cache-item-info {
+    min-width: 0;
+}
+
+.audio-cache-item-rotulo {
+    font-size: 14px;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.audio-cache-item-meta {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+.audio-cache-item button {
+    flex-shrink: 0;
+}
+
+.audio-cache-vazio {
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+/* Player de narração: posição, pulo de 10 s e velocidade da fala */
+.lesson-audio-player {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-color);
+}
+
+.audio-ctrl {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--border-color);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-primary);
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.audio-ctrl:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.audio-ctrl:active {
+    transform: scale(0.93);
+}
+
+.audio-ctrl-play {
+    width: 38px;
+    height: 38px;
+    font-size: 15px;
+    background: var(--accent-primary);
+    border-color: transparent;
+    color: hsl(240, 6%, 8%);
+    font-weight: 700;
+}
+
+.audio-ctrl-play:hover {
+    background: hsl(150, 80%, 52%);
+}
+
+.audio-time {
+    flex-shrink: 0;
+    font-family: 'Geist Mono', monospace;
+    font-size: 12px;
+    color: var(--text-secondary);
+    min-width: 36px;
+    text-align: center;
+}
+
+.audio-seek {
+    flex: 1;
+    min-width: 120px;
+    height: 4px;
+    -webkit-appearance: none;
+    appearance: none;
+    border-radius: 2px;
+    background: var(--border-color);
+    cursor: pointer;
+}
+
+.audio-seek::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent-primary);
+    border: none;
+    box-shadow: 0 0 0 3px var(--accent-primary-glow);
+}
+
+.audio-seek::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent-primary);
+    border: none;
+}
+
+.audio-seek:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.audio-rate-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.audio-rate {
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+/* Na tela cheia o player fica logo abaixo da leitura, sem sumir. */
+#lesson-active-container.fullscreen .lesson-audio-player {
+    margin: 0 0 4px;
+}
+
 /* Coming Soon Panels */
 .coming-soon-panel {
     display: flex;
@@ -1472,6 +1696,156 @@ body {
 }
 
 .btn-next-exercise:hover { opacity: 0.9; transform: translateX(3px); }
+
+/* Pós-correção: dúvidas e complemento da resposta */
+.exercise-followup {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px;
+    animation: slideDown 0.35s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.followup-header {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.followup-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.followup-chip {
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-secondary);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.followup-chip:hover {
+    border-color: var(--accent-primary);
+    color: var(--text-primary);
+    background: var(--accent-primary-glow);
+}
+
+.followup-question-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+}
+
+.followup-question-row textarea,
+#followup-complement {
+    flex: 1;
+    width: 100%;
+    min-height: 52px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    resize: vertical;
+    outline: none;
+}
+
+.followup-question-row textarea:focus,
+#followup-complement:focus {
+    border-color: var(--accent-primary);
+}
+
+.followup-question-row .btn-secondary {
+    flex-shrink: 0;
+}
+
+.followup-resposta {
+    display: none;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 320px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.followup-exchange {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border-color);
+}
+
+.followup-pergunta {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.followup-pergunta::before {
+    content: '🙋 ';
+}
+
+.followup-resposta-item {
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+}
+
+.followup-resposta-item p { margin: 0 0 8px; }
+.followup-resposta-item p:last-child { margin-bottom: 0; }
+.followup-resposta-item code {
+    font-family: 'Geist Mono', monospace;
+    font-size: 12px;
+    background: hsla(240, 5%, 18%, 0.5);
+    padding: 2px 5px;
+    border-radius: 4px;
+}
+
+.followup-complemento {
+    border-top: 1px dashed var(--border-color);
+    padding-top: 12px;
+}
+
+.followup-complemento summary {
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    list-style: none;
+}
+
+.followup-complemento summary::-webkit-details-marker { display: none; }
+
+.followup-complemento summary::before {
+    content: '▸ ';
+    color: var(--text-muted);
+}
+
+.followup-complemento[open] summary::before {
+    content: '▾ ';
+}
+
+.followup-hint {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin: 8px 0;
+    line-height: 1.5;
+}
+
+.followup-complemento .btn-check {
+    margin-top: 10px;
+}
 
 .exercise-empty-state {
     flex: 1;

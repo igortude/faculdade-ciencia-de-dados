@@ -11,9 +11,12 @@ exemplo) também saem — ouvir `def`, chaves e indentação não ajuda ninguém
 """
 import asyncio
 import hashlib
+import json
 import os
 import re
+import threading
 import uuid
+from datetime import datetime
 from pathlib import Path
 
 import edge_tts
@@ -144,6 +147,12 @@ async def _gerar(texto: str, voz: str, destino: Path) -> None:
         temporario.replace(destino)
     finally:
         temporario.unlink(missing_ok=True)
+    # Cada narração nova pode estourar o limite: poda o mais antigo agora, não
+    # quando o disco já encheu.
+    try:
+        limpar_cache(limite_atual())
+    except Exception:
+        pass
 
 
 # Geração em andamento por chave de cache. Serve para dois cliques seguidos (ou
@@ -258,5 +267,137 @@ def limpar_cache(max_mb: int = 300) -> int:
             break
         total -= arquivo.stat().st_size
         arquivo.unlink(missing_ok=True)
+        _esquecer(arquivo.stem)
         removidos += 1
     return removidos
+
+
+# ---------------------------------------------------------------------------
+# Gestão do cache: índice, limite e remoção
+# ---------------------------------------------------------------------------
+# Os arquivos têm nome de hash. Sem um índice, o painel mostraria
+# "9a2735...mp3" e o aluno não saberia o que está apagando. O índice guarda
+# rótulo (tópico), voz, trilha e data, além do limite escolhido.
+
+_LOCK = threading.Lock()
+
+
+def _indice_path() -> Path:
+    # Função, não constante: os testes trocam AUDIO_DIR por um diretório temporário.
+    return AUDIO_DIR / "index.json"
+
+
+def _ler_indice() -> dict:
+    try:
+        dados = json.loads(_indice_path().read_text(encoding="utf-8"))
+        return dados if isinstance(dados, dict) else {}
+    except Exception:
+        return {}
+
+
+def _gravar_indice(dados: dict) -> None:
+    AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+    caminho = _indice_path()
+    temporario = caminho.with_suffix(".tmp")
+    temporario.write_text(json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8")
+    temporario.replace(caminho)
+
+
+def _esquecer(chave: str) -> None:
+    """Remove a entrada do índice (o arquivo é apagado por quem chamou)."""
+    with _LOCK:
+        dados = _ler_indice()
+        audios = dados.get("audios", {})
+        if chave in audios:
+            del audios[chave]
+            dados["audios"] = audios
+            _gravar_indice(dados)
+
+
+def registrar_audio(texto: str, voz: str | None, rotulo: str, curso: str | None = None) -> None:
+    """
+    Associa o áudio ao tópico que o gerou. Chamado no pedido de narração, antes
+    de o arquivo existir; o tamanho é lido do disco na hora de listar.
+    """
+    chave = chave_cache(texto, voz or VOZ_PADRAO)
+    with _LOCK:
+        dados = _ler_indice()
+        audios = dados.get("audios", {})
+        audios[chave] = {
+            "rotulo": (rotulo or "Aula").strip()[:160],
+            "curso": curso or "",
+            "voz": normalizar_voz(voz),
+            "criado_em": datetime.now().isoformat(timespec="seconds"),
+        }
+        dados["audios"] = audios
+        _gravar_indice(dados)
+
+
+def limite_atual() -> int:
+    """Limite em MB: o escolhido no painel ou o padrão do .env."""
+    try:
+        valor = int(_ler_indice().get("limite_mb", 0))
+        if valor >= 50:
+            return valor
+    except Exception:
+        pass
+    return settings.AUDIO_CACHE_MB
+
+
+def definir_limite(limite_mb: int) -> int:
+    limite = max(50, min(int(limite_mb), 20000))
+    with _LOCK:
+        dados = _ler_indice()
+        dados["limite_mb"] = limite
+        _gravar_indice(dados)
+    return limite
+
+
+def info_cache() -> dict:
+    """Estado do cache para o painel do dashboard."""
+    audios = _ler_indice().get("audios", {})
+    itens = []
+    total = 0
+    if AUDIO_DIR.exists():
+        for arquivo in AUDIO_DIR.glob("*.mp3"):
+            try:
+                tamanho = arquivo.stat().st_size
+            except FileNotFoundError:
+                continue
+            total += tamanho
+            meta = audios.get(arquivo.stem, {})
+            itens.append(
+                {
+                    "id": arquivo.stem,
+                    "rotulo": meta.get("rotulo") or "Aula narrada",
+                    "curso": meta.get("curso") or "",
+                    "voz": meta.get("voz") or "",
+                    "criado_em": meta.get("criado_em") or "",
+                    "tamanho_mb": round(tamanho / (1024 * 1024), 2),
+                    "modificado": int(arquivo.stat().st_mtime),
+                }
+            )
+    itens.sort(key=lambda item: item["modificado"], reverse=True)
+    return {
+        "pasta": str(AUDIO_DIR),
+        "limite_mb": limite_atual(),
+        "total_mb": round(total / (1024 * 1024), 2),
+        "quantidade": len(itens),
+        "itens": itens,
+    }
+
+
+def remover_audio(chave: str) -> bool:
+    """Apaga um áudio específico. Só aceita a chave do cache (hex de 24)."""
+    if not re.fullmatch(r"[0-9a-f]{24}", chave or ""):
+        return False
+    destino = AUDIO_DIR / f"{chave}.mp3"
+    existia = destino.exists()
+    destino.unlink(missing_ok=True)
+    _esquecer(chave)
+    return existia
+
+
+def limpar_tudo() -> int:
+    """Apaga todos os áudios narrados."""
+    return limpar_cache(0)

@@ -9,6 +9,7 @@ Endpoints:
   GET  /api/lesson/search-notes — Busca semântica nas notas de estudo
   POST /api/exercise/validate  — Valida resposta do aluno
   POST /api/exercise/hint      — Gera dica parcial sem revelar resposta
+  POST /api/exercise/discuss   — Dúvidas sobre a correção recebida
   GET  /api/research           — Pesquisa web via Tavily
   GET  /api/student/progress   — Progresso do aluno
   GET  /api/student/suggest-next — Sugere próximo tópico de estudo
@@ -23,6 +24,7 @@ from app.services.mentor_service import (
     stream_mentor_response,
     validate_exercise_answer,
     generate_hint,
+    discuss_exercise_correction,
 )
 from app.services.lesson_generator import SUGGESTED_TOPICS
 from app.services.courses import (
@@ -88,6 +90,7 @@ class ExerciseValidateRequest(BaseModel):
     exercise: str = Field(..., description="Enunciado do exercício")
     student_answer: str = Field(..., min_length=1, description="Resposta submetida pelo aluno")
     expected_concept: str = Field(..., description="Conceito esperado para avaliação semântica")
+    is_complement: bool = Field(False, description="A resposta é uma revisão após a correção")
     model: str | None = Field(None, description="Modelo do mentor customizado")
     course: str | None = Field(None, description="Trilha: data-science | ai-engineering")
 
@@ -95,6 +98,17 @@ class ExerciseValidateRequest(BaseModel):
 class ExerciseHintRequest(BaseModel):
     exercise: str = Field(..., description="Enunciado do exercício")
     student_answer: str | None = Field(None, description="Tentativa atual do aluno (opcional)")
+    model: str | None = Field(None, description="Modelo do mentor customizado")
+    course: str | None = Field(None, description="Trilha: data-science | ai-engineering")
+
+
+class ExerciseDiscussRequest(BaseModel):
+    exercise: str = Field(..., description="Enunciado do exercício")
+    student_answer: str = Field(..., min_length=1, description="Resposta que foi corrigida")
+    expected_concept: str = Field(..., description="Conceito esperado da correção")
+    correct: bool = Field(..., description="Resultado da correção")
+    correction: str | None = Field(None, description="Feedback e explicação que o aluno recebeu")
+    question: str = Field(..., min_length=2, description="Dúvida do aluno sobre a correção")
     model: str | None = Field(None, description="Modelo do mentor customizado")
     course: str | None = Field(None, description="Trilha: data-science | ai-engineering")
 
@@ -266,6 +280,7 @@ async def validate_answer(request: ExerciseValidateRequest):
         expected_concept=request.expected_concept,
         custom_model=request.model,
         course=request.course,
+        complement=request.is_complement,
     )
 
     # Registra dificuldade no ChromaDB se incorreto
@@ -303,6 +318,29 @@ async def get_hint(request: ExerciseHintRequest):
         course=request.course,
     )
     return result
+
+
+@router.post("/exercise/discuss")
+async def discuss_correction(request: ExerciseDiscussRequest):
+    """
+    Responde dúvidas do aluno sobre uma correção já recebida.
+
+    O aluno pergunta por que errou, pede um exemplo ou quer complementar o
+    conceito; a resposta usa o enunciado, a resposta dele e a correção como
+    contexto.
+
+    Returns JSON: { answer }
+    """
+    return await discuss_exercise_correction(
+        exercise=request.exercise,
+        student_answer=request.student_answer,
+        expected_concept=request.expected_concept,
+        correct=request.correct,
+        correction=request.correction,
+        question=request.question,
+        custom_model=request.model,
+        course=request.course,
+    )
 
 
 # ---------------------------------------------------------------------------

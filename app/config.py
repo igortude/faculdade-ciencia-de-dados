@@ -21,6 +21,9 @@ class Settings:
 
     TAVILY_API_KEY: str = os.getenv("TAVILY_API_KEY", "")
     CHROMA_PATH: str = os.getenv("CHROMA_PATH", "./data/chroma")
+    # Teto do cache de narração (voz das aulas), em MB. O painel do dashboard
+    # pode mudar em tempo real; este valor é o padrão de fábrica.
+    AUDIO_CACHE_MB: int = int(os.getenv("ADSU_AUDIO_CACHE_MB", "300"))
     PORT: int = int(os.getenv("PORT", "8000"))
     ALLOWED_ORIGINS: list = [
         orig.strip()

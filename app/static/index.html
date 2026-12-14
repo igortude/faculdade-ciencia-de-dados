@@ -229,6 +229,36 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Áudio das aulas: cache de narração -->
+                <div class="dashboard-section-title">
+                    <h2>Áudio das aulas</h2>
+                </div>
+                <div class="glass-panel audio-cache-panel">
+                    <div class="audio-cache-top">
+                        <div>
+                            <p class="audio-cache-resumo" id="audio-cache-resumo">Carregando...</p>
+                            <p class="audio-cache-hint">
+                                Narrações ficam em <code id="audio-cache-pasta">data/audio</code>.
+                                Ao passar do limite, as mais antigas são apagadas automaticamente.
+                            </p>
+                        </div>
+                        <div class="audio-cache-acoes">
+                            <button class="btn btn-secondary" id="btn-audio-cache-refresh">Atualizar</button>
+                            <button class="btn btn-secondary" id="btn-audio-cache-limpar">Apagar todas</button>
+                        </div>
+                    </div>
+
+                    <div class="audio-cache-limite-row">
+                        <label for="audio-cache-limite">Limite do cache (MB)</label>
+                        <input type="number" id="audio-cache-limite" min="50" max="20000" step="50" />
+                        <button class="btn btn-primary" id="btn-audio-cache-salvar">Salvar limite</button>
+                    </div>
+
+                    <div id="audio-cache-lista" class="audio-cache-lista">
+                        <p class="audio-cache-vazio">Nenhuma aula narrada ainda.</p>
+                    </div>
+                </div>
             </section>
 
             <!-- 2. AULAS PAGE -->
@@ -291,6 +321,27 @@
 
                             <div class="glass-panel lesson-stream-panel">
                                 <div id="lesson-stream-output" class="lesson-stream-output"></div>
+                            </div>
+
+                            <div class="lesson-audio-player" id="lesson-audio-player" style="display:none;">
+                                <button class="audio-ctrl" id="btn-audio-back" title="Voltar 10 segundos">⏪</button>
+                                <button class="audio-ctrl audio-ctrl-play" id="btn-audio-toggle" title="Reproduzir / pausar">▶</button>
+                                <button class="audio-ctrl" id="btn-audio-forward" title="Avançar 10 segundos">⏩</button>
+                                <span class="audio-time" id="audio-time-atual">0:00</span>
+                                <input type="range" id="audio-seek" class="audio-seek" min="0" max="1000" step="1" value="0"
+                                       aria-label="Posição da narração" title="Arraste para ir a qualquer ponto da aula">
+                                <span class="audio-time" id="audio-time-total">0:00</span>
+                                <label class="audio-rate-label" for="audio-rate">
+                                    Velocidade
+                                    <select id="audio-rate" class="audio-rate">
+                                        <option value="0.6">0,6x</option>
+                                        <option value="0.75">0,75x</option>
+                                        <option value="0.9">0,9x</option>
+                                        <option value="1">1x</option>
+                                        <option value="1.25">1,25x</option>
+                                        <option value="1.5">1,5x</option>
+                                    </select>
+                                </label>
                             </div>
 
                             <div class="lesson-action-bar" id="lesson-action-bar" style="display:none;">
@@ -466,6 +517,37 @@
                                     <button class="btn-next-exercise" id="btn-next-exercise" onclick="window.exerciseManager.nextExercise()" style="display:none;">
                                         Próximo Exercício →
                                     </button>
+                                </div>
+
+                                <!-- Pós-correção: dúvidas e complemento da resposta -->
+                                <div id="exercise-followup" class="exercise-followup glass-panel" style="display:none;">
+                                    <div class="followup-header">
+                                        <span>💬 Dúvida sobre esta correção</span>
+                                    </div>
+
+                                    <div class="followup-chips" id="followup-chips"></div>
+
+                                    <div class="followup-question-row">
+                                        <textarea id="followup-question" rows="2"
+                                                  placeholder="Ex: por que a minha resposta está errada? O que faltou?"></textarea>
+                                        <button id="btn-followup-send" class="btn-secondary"
+                                                onclick="window.exerciseManager.askFollowup()">Perguntar</button>
+                                    </div>
+
+                                    <div id="followup-resposta" class="followup-resposta" style="display:none;"></div>
+
+                                    <details class="followup-complemento" id="followup-complemento">
+                                        <summary>✍️ Complementar minha resposta depois da correção</summary>
+                                        <p class="followup-hint">
+                                            Escreva o que faltou. O mentor corrige de novo considerando a resposta original + o que você acrescentar.
+                                        </p>
+                                        <textarea id="followup-complement" rows="3"
+                                                  placeholder="O que você quer acrescentar à sua resposta?"></textarea>
+                                        <button id="btn-followup-validate" class="btn-check"
+                                                onclick="window.exerciseManager.revalidateWithComplement()">
+                                            ✓ Corrigir versão complementada
+                                        </button>
+                                    </details>
                                 </div>
                             </div>
                         </div>

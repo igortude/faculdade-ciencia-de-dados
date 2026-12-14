@@ -298,6 +298,14 @@ class LessonViewer {
         this.audioSource = null;   // URL (aula curada) ou blob: (texto livre)
         this.audioLoading = false;
 
+        this.playerEl = document.getElementById('lesson-audio-player');
+        this.seekEl = document.getElementById('audio-seek');
+        this.timeAtualEl = document.getElementById('audio-time-atual');
+        this.timeTotalEl = document.getElementById('audio-time-total');
+        this.playBtn = document.getElementById('btn-audio-toggle');
+        this.rateEl = document.getElementById('audio-rate');
+        this.seekArrastando = false;
+
         this.init();
     }
 
@@ -341,23 +349,229 @@ class LessonViewer {
             });
         }
 
-        if (this.audioEl) {
-            this.audioEl.addEventListener('playing', () => this.updateAudioLabel('⏸ Pausar'));
-            this.audioEl.addEventListener('pause', () => {
-                if (!this.audioEl.ended) this.updateAudioLabel('▶️ Continuar');
-            });
-            this.audioEl.addEventListener('ended', () => {
-                this.updateAudioLabel('🔊 Ouvir Aula');
-            });
-            this.audioEl.addEventListener('error', () => {
-                if (this.audioSource) this.app.showToast('🔇 Não foi possível carregar o áudio da aula.');
-                this.audioLoading = false;
-                this.updateAudioLabel('🔊 Ouvir Aula');
-            });
-        }
+        this.conectarEventosAudio();
+        this.initAudioPlayer();
 
         const backdrop = document.getElementById('lesson-fullscreen-backdrop');
         if (backdrop) backdrop.addEventListener('click', () => this.exitFullscreen());
+    }
+
+    conectarEventosAudio() {
+        // A fonte pode ser trocada por um elemento novo (streaming -> arquivo
+        // com duração conhecida), então os eventos são ligados por elemento.
+        if (!this.audioEl) return;
+        const audio = this.audioEl;
+        this.updateAudioLabel('🔊 Ouvir Aula');
+
+        audio.addEventListener('playing', () => {
+            this.updateAudioLabel('⏸ Pausar');
+            this.mostrarPlayer();
+            if (this.playBtn) this.playBtn.innerText = '⏸';
+        });
+        audio.addEventListener('pause', () => {
+            if (!audio.ended) this.updateAudioLabel('▶️ Continuar');
+            if (this.playBtn && !audio.ended) this.playBtn.innerText = '▶';
+        });
+        audio.addEventListener('ended', () => {
+            this.updateAudioLabel('🔊 Ouvir Aula');
+            if (this.playBtn) this.playBtn.innerText = '▶';
+            if (this.seekEl) this.seekEl.value = '0';
+            if (this.timeAtualEl) this.timeAtualEl.innerText = '0:00';
+        });
+        audio.addEventListener('error', () => {
+            if (this.audioSource) this.app.showToast('🔇 Não foi possível carregar o áudio da aula.');
+            this.audioLoading = false;
+            this.pararDeAcompanharPreparo();
+            this.updateAudioLabel('🔊 Ouvir Aula');
+            this.esconderPlayer();
+        });
+        // `playbackRate` volta a 1 quando o <audio> recebe fonte nova.
+        audio.addEventListener('loadedmetadata', () => {
+            audio.playbackRate = parseFloat(this.rateEl && this.rateEl.value) || 1;
+            this.atualizarBarraAudio();
+        });
+        audio.addEventListener('durationchange', () => this.atualizarBarraAudio());
+        audio.addEventListener('timeupdate', () => this.atualizarBarraAudio());
+    }
+
+    initAudioPlayer() {
+        if (!this.playerEl || !this.audioEl) return;
+
+        if (this.rateEl) {
+            const taxa = localStorage.getItem('adsu_audio_rate') || '1';
+            this.rateEl.value = taxa;
+            this.rateEl.addEventListener('change', () => {
+                const valor = parseFloat(this.rateEl.value) || 1;
+                this.audioEl.playbackRate = valor;
+                localStorage.setItem('adsu_audio_rate', String(valor));
+            });
+        }
+
+        if (this.playBtn) this.playBtn.addEventListener('click', () => this.toggleAudio());
+
+        const voltar = document.getElementById('btn-audio-back');
+        if (voltar) voltar.addEventListener('click', () => this.pularAudio(-10));
+
+        const avancar = document.getElementById('btn-audio-forward');
+        if (avancar) avancar.addEventListener('click', () => this.pularAudio(10));
+
+        if (this.seekEl) {
+            // Enquanto a barra é arrastada, o `timeupdate` não pode puxá-la de volta.
+            this.seekEl.addEventListener('pointerdown', () => { this.seekArrastando = true; });
+            this.seekEl.addEventListener('input', () => {
+                if (!this.audioEl.duration) return;
+                const segundos = (parseInt(this.seekEl.value, 10) / 1000) * this.audioEl.duration;
+                if (this.timeAtualEl) this.timeAtualEl.innerText = this.formatarTempo(segundos);
+            });
+            const soltar = () => {
+                this.seekArrastando = false;
+                this.buscarAudio();
+            };
+            this.seekEl.addEventListener('change', soltar);
+            this.seekEl.addEventListener('pointerup', soltar);
+        }
+    }
+
+    acompanharPreparo(url, params) {
+        // Enquanto o MP3 não está completo, o servidor responde em streaming:
+        // o navegador não recebe tamanho, `duration` fica Infinity e a barra
+        // não tem escala. Quando o arquivo fica pronto, a troca libera a barra.
+        this.pararDeAcompanharPreparo();
+        let tentativas = 0;
+
+        this._audioWatch = setInterval(async () => {
+            tentativas += 1;
+            if (this.audioSource !== url || Number.isFinite(this.audioEl.duration) || tentativas > 150) {
+                this.pararDeAcompanharPreparo();
+                return;
+            }
+            try {
+                const resposta = await fetch(`${this.app.baseUrl}/api/tts/ready?${params}`, { cache: 'no-store' });
+                if (!resposta.ok) return;
+                const dados = await resposta.json();
+                if (dados.pronto) {
+                    this.pararDeAcompanharPreparo();
+                    await this.trocarParaArquivo(url);
+                }
+            } catch (e) {
+                // Servidor ocupado: tenta de novo no próximo ciclo.
+            }
+        }, 2000);
+    }
+
+    pararDeAcompanharPreparo() {
+        if (this._audioWatch) {
+            clearInterval(this._audioWatch);
+            this._audioWatch = null;
+        }
+    }
+
+    async trocarParaArquivo(url) {
+        if (!this.audioEl || this.audioSource !== url) return;
+        if (Number.isFinite(this.audioEl.duration)) return;
+
+        const posicao = this.audioEl.currentTime || 0;
+        const tocando = !this.audioEl.paused && !this.audioEl.ended;
+        const taxa = this.audioEl.playbackRate || 1;
+
+        // Elemento novo em vez de trocar o `src` do que está tocando: o Chrome
+        // tratava a troca como recarga e voltava para 0. Aqui o arquivo carrega
+        // já na posição da escuta e só então substitui o streaming.
+        const novo = document.createElement('audio');
+        novo.id = 'lesson-audio';
+        novo.preload = 'auto';
+        novo.src = url;
+
+        try {
+            await new Promise((resolve, reject) => {
+                novo.addEventListener('canplay', resolve, { once: true });
+                novo.addEventListener('error', () => reject(new Error('áudio não carregou')), { once: true });
+                novo.load();
+            });
+        } catch (e) {
+            return;  // segue no streaming, sem barra de posição
+        }
+
+        if (this.audioSource !== url) return;  // trocou de aula durante o preparo
+
+        novo.playbackRate = taxa;
+        try {
+            novo.currentTime = Math.min(posicao, novo.duration || posicao);
+        } catch (e) {
+            // Arquivo mais curto que a posição: começa do início.
+        }
+
+        const antigo = this.audioEl;
+        antigo.pause();
+        antigo.removeAttribute('src');
+        antigo.load();
+        antigo.replaceWith(novo);
+        this.audioEl = novo;
+        this.conectarEventosAudio();
+
+        if (tocando) {
+            try { await novo.play(); } catch (e) { /* pausa manual do aluno */ }
+        }
+        this.atualizarBarraAudio();
+    }
+
+    formatarTempo(segundos) {
+        if (!Number.isFinite(segundos) || segundos < 0) return '0:00';
+        const total = Math.floor(segundos);
+        const horas = Math.floor(total / 3600);
+        const minutos = Math.floor((total % 3600) / 60);
+        const seg = String(total % 60).padStart(2, '0');
+        if (horas) return `${horas}:${String(minutos).padStart(2, '0')}:${seg}`;
+        return `${minutos}:${seg}`;
+    }
+
+    atualizarBarraAudio() {
+        if (!this.audioEl) return;
+        const duracao = this.audioEl.duration || 0;
+        const conhecida = Number.isFinite(duracao) && duracao > 0;
+
+        if (this.timeTotalEl) {
+            this.timeTotalEl.innerText = conhecida ? this.formatarTempo(duracao) : '--:--';
+        }
+        if (this.seekEl) {
+            // Streaming sem tamanho conhecido: a barra não tem escala ainda.
+            this.seekEl.disabled = !conhecida;
+            this.seekEl.title = conhecida
+                ? 'Arraste para ir a qualquer ponto da aula'
+                : 'A barra libera quando a narração terminar de ser preparada';
+        }
+        if (this.timeAtualEl) this.timeAtualEl.innerText = this.formatarTempo(this.audioEl.currentTime || 0);
+        if (!conhecida || this.seekArrastando) return;
+        if (this.seekEl) {
+            this.seekEl.value = String(Math.round((this.audioEl.currentTime / duracao) * 1000));
+        }
+    }
+
+    buscarAudio() {
+        if (!this.audioEl || !this.audioEl.duration || !this.seekEl) return;
+        const segundos = (parseInt(this.seekEl.value, 10) / 1000) * this.audioEl.duration;
+        this.audioEl.currentTime = Math.max(0, Math.min(segundos, this.audioEl.duration));
+        this.atualizarBarraAudio();
+    }
+
+    pularAudio(delta) {
+        if (!this.audioEl || !Number.isFinite(this.audioEl.currentTime)) return;
+        let destino = this.audioEl.currentTime + delta;
+        // Sem duração conhecida (streaming), o limite é o próprio destino:
+        // voltar 10 s continua funcionando, que é o caso de "repetir o trecho".
+        if (Number.isFinite(this.audioEl.duration)) {
+            destino = Math.min(destino, this.audioEl.duration);
+        }
+        this.audioEl.currentTime = Math.max(0, destino);
+        this.atualizarBarraAudio();
+    }
+
+    mostrarPlayer() {
+        if (this.playerEl) this.playerEl.style.display = 'flex';
+    }
+
+    esconderPlayer() {
+        if (this.playerEl) this.playerEl.style.display = 'none';
     }
 
     updateAudioLabel(texto) {
@@ -382,6 +596,7 @@ class LessonViewer {
 
     stopAudio() {
         if (!this.audioEl) return;
+        this.pararDeAcompanharPreparo();
         this.audioEl.pause();
         this.audioEl.removeAttribute('src');
         this.audioEl.load();
@@ -391,6 +606,11 @@ class LessonViewer {
         this.audioSource = null;
         this.audioLoading = false;
         this.updateAudioLabel('🔊 Ouvir Aula');
+        this.esconderPlayer();
+        if (this.playBtn) this.playBtn.innerText = '▶';
+        if (this.seekEl) this.seekEl.value = '0';
+        if (this.timeAtualEl) this.timeAtualEl.innerText = '0:00';
+        if (this.timeTotalEl) this.timeTotalEl.innerText = '0:00';
     }
 
     async toggleAudio() {
@@ -429,6 +649,7 @@ class LessonViewer {
                 this.audioSource = url;
                 this.audioEl.src = url;
                 await this.audioEl.play();
+                if (!info.pronto) this.acompanharPreparo(url, params);
                 return;
             }
         } catch (e) {
@@ -883,6 +1104,15 @@ class ExerciseManager {
         this.hintBtn = document.getElementById('btn-get-hint');
         this.solutionBtn = document.getElementById('btn-view-solution');
 
+        this.followupPanel = document.getElementById('exercise-followup');
+        this.followupChips = document.getElementById('followup-chips');
+        this.followupQuestion = document.getElementById('followup-question');
+        this.followupSend = document.getElementById('btn-followup-send');
+        this.followupResponse = document.getElementById('followup-resposta');
+        this.followupComplement = document.getElementById('followup-complement');
+        this.followupValidate = document.getElementById('btn-followup-validate');
+        this.lastCorrection = null;
+
         this.exercises = [];
         this.currentIndex = 0;
         this.attempts = 0;
@@ -897,6 +1127,15 @@ class ExerciseManager {
         this.loadDemoExercises();
         if (this.answerInput) {
             this.answerInput.addEventListener('input', () => this.autoGrowAnswerInput());
+        }
+        // Ctrl+Enter pergunta ao mentor sem sair do teclado.
+        if (this.followupQuestion) {
+            this.followupQuestion.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault();
+                    this.askFollowup();
+                }
+            });
         }
     }
 
@@ -1013,6 +1252,7 @@ class ExerciseManager {
         if (this.feedbackArea) this.feedbackArea.classList.remove('visible');
         if (this.nextBtn) this.nextBtn.style.display = 'none';
         if (this.solutionBtn) this.solutionBtn.classList.remove('visible');
+        this.resetFollowup();
 
         // Detect correct mode: respect saved draft mode, fallback to auto-detect
         const autoMode = this.app.detectCodeContext(ex.statement) || this.app.detectCodeContext(ex.topic) ? 'code' : 'text';
@@ -1065,7 +1305,7 @@ class ExerciseManager {
         if (!answer) return;
 
         const ex = this.exercises[this.currentIndex];
-        
+
         if (this.checkBtn) {
             this.checkBtn.disabled = true;
             this.checkBtn.innerHTML = '<span class="spinner-inline"></span> Validando...';
@@ -1073,51 +1313,8 @@ class ExerciseManager {
         if (this.feedbackArea) this.feedbackArea.classList.remove('visible');
 
         try {
-            const selectedModel = localStorage.getItem('adsu_selected_mentor_model');
-            const payload = {
-                exercise: ex.statement,
-                student_answer: answer,
-                expected_concept: ex.expected_concept,
-                course: localStorage.getItem('adsu_selected_course') || 'data-science'
-            };
-            if (selectedModel) payload.model = selectedModel;
-
-            const response = await fetch(`${this.app.baseUrl}/api/exercise/validate`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
-
-            if (!response.ok) throw new Error('Falha ao validar resposta');
-            const result = await response.json();
-
-            // Render feedback area
-            this.feedbackArea.className = 'exercise-feedback-area visible';
-            if (result.correct) {
-                this.feedbackArea.classList.add('feedback-correct');
-                this.feedbackIcon.innerText = '✅';
-                this.feedbackTitle.innerText = result.feedback || 'Excelente!';
-                this.feedbackExplanation.innerHTML = renderMarkdown(result.explanation || 'Sua resposta está correta!');
-                
-                this.completedIds.add(ex.id);
-                this.renderNavList();
-                this.renderProgressDots();
-                
-                if (this.currentIndex < this.exercises.length - 1) {
-                    if (this.nextBtn) this.nextBtn.style.display = 'inline-flex';
-                }
-            } else {
-                this.attempts++;
-                this.feedbackArea.classList.add('feedback-incorrect');
-                this.feedbackIcon.innerText = '❌';
-                this.feedbackTitle.innerText = result.feedback || 'Tente novamente';
-                this.feedbackExplanation.innerHTML = renderMarkdown(result.explanation || 'Alguma coisa não está certa. Peça uma dica!');
-                
-                if (this.attempts >= 3 && this.solutionBtn) {
-                    this.solutionBtn.classList.add('visible');
-                }
-            }
-
+            const result = await this.requestValidation(ex, answer);
+            this.renderValidation(ex, answer, result);
         } catch (error) {
             console.error('Erro na validação do exercício:', error);
             this.feedbackArea.className = 'exercise-feedback-area visible feedback-incorrect';
@@ -1128,6 +1325,225 @@ class ExerciseManager {
             if (this.checkBtn) {
                 this.checkBtn.disabled = false;
                 this.checkBtn.innerText = '✓ Verificar Resposta';
+            }
+        }
+    }
+
+    async requestValidation(ex, answer, complement = false) {
+        const selectedModel = localStorage.getItem('adsu_selected_mentor_model');
+        const payload = {
+            exercise: ex.statement,
+            student_answer: answer,
+            expected_concept: ex.expected_concept,
+            is_complement: complement,
+            course: localStorage.getItem('adsu_selected_course') || 'data-science'
+        };
+        if (selectedModel) payload.model = selectedModel;
+
+        const response = await fetch(`${this.app.baseUrl}/api/exercise/validate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) throw new Error('Falha ao validar resposta');
+        return response.json();
+    }
+
+    renderValidation(ex, answer, result) {
+        // Render feedback area
+        this.feedbackArea.className = 'exercise-feedback-area visible';
+        if (result.correct) {
+            this.feedbackArea.classList.add('feedback-correct');
+            this.feedbackIcon.innerText = '✅';
+            this.feedbackTitle.innerText = result.feedback || 'Excelente!';
+            this.feedbackExplanation.innerHTML = renderMarkdown(result.explanation || 'Sua resposta está correta!');
+
+            this.completedIds.add(ex.id);
+            this.renderNavList();
+            this.renderProgressDots();
+
+            if (this.currentIndex < this.exercises.length - 1) {
+                if (this.nextBtn) this.nextBtn.style.display = 'inline-flex';
+            }
+        } else {
+            this.attempts++;
+            this.feedbackArea.classList.add('feedback-incorrect');
+            this.feedbackIcon.innerText = '❌';
+            this.feedbackTitle.innerText = result.feedback || 'Tente novamente';
+            this.feedbackExplanation.innerHTML = renderMarkdown(result.explanation || 'Alguma coisa não está certa. Peça uma dica!');
+
+            if (this.attempts >= 3 && this.solutionBtn) {
+                this.solutionBtn.classList.add('visible');
+            }
+        }
+
+        this.showFollowup(ex, answer, result);
+    }
+
+    resetFollowup() {
+        this.lastCorrection = null;
+
+        if (this.followupPanel) this.followupPanel.style.display = 'none';
+        if (this.followupChips) this.followupChips.innerHTML = '';
+        if (this.followupQuestion) this.followupQuestion.value = '';
+        if (this.followupResponse) {
+            this.followupResponse.innerHTML = '';
+            this.followupResponse.style.display = 'none';
+        }
+        if (this.followupComplement) {
+            this.followupComplement.open = false;
+            const campo = document.getElementById('followup-complement');
+            if (campo) campo.value = '';
+        }
+    }
+
+    showFollowup(ex, answer, result) {
+        // Guarda o contexto completo da correção: o mentor responde com base nele.
+        this.lastCorrection = {
+            exercise: ex.statement,
+            expectedConcept: ex.expected_concept,
+            studentAnswer: answer,
+            correct: Boolean(result.correct),
+            correction: [result.feedback, result.explanation].filter(Boolean).join(' — ')
+        };
+
+        const perguntas = result.correct
+            ? [
+                'Quero um complemento sobre isso',
+                'Qual é o caso limite?',
+                'Onde isso aparece na prática?',
+                'Me proponha um desafio maior'
+            ]
+            : [
+                'Por que a minha resposta está errada?',
+                'O que faltou na minha resposta?',
+                'Dê um exemplo parecido',
+                'Como eu explicaria isso em uma entrevista?'
+            ];
+
+        if (this.followupChips) {
+            this.followupChips.innerHTML = '';
+            perguntas.forEach((pergunta) => {
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'followup-chip';
+                chip.innerText = pergunta;
+                chip.addEventListener('click', () => this.askFollowup(pergunta));
+                this.followupChips.appendChild(chip);
+            });
+        }
+
+        if (this.followupPanel) this.followupPanel.style.display = 'block';
+    }
+
+    addFollowupExchange(pergunta) {
+        if (!this.followupResponse) return null;
+        this.followupResponse.style.display = 'flex';
+
+        const bloco = document.createElement('div');
+        bloco.className = 'followup-exchange';
+
+        const titulo = document.createElement('div');
+        titulo.className = 'followup-pergunta';
+        titulo.innerText = pergunta;
+
+        const resposta = document.createElement('div');
+        resposta.className = 'followup-resposta-item';
+        resposta.innerHTML = '<span class="spinner-inline"></span> Pensando...';
+
+        bloco.appendChild(titulo);
+        bloco.appendChild(resposta);
+        this.followupResponse.appendChild(bloco);
+        bloco.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+        return resposta;
+    }
+
+    async askFollowup(pergunta) {
+        const texto = (typeof pergunta === 'string' && pergunta)
+            || (this.followupQuestion ? this.followupQuestion.value.trim() : '');
+        if (!texto || !this.lastCorrection) return;
+
+        if (this.followupQuestion) this.followupQuestion.value = '';
+        if (this.followupSend) {
+            this.followupSend.disabled = true;
+            this.followupSend.innerText = 'Pensando...';
+        }
+
+        const alvo = this.addFollowupExchange(texto);
+
+        try {
+            const selectedModel = localStorage.getItem('adsu_selected_mentor_model');
+            const payload = {
+                exercise: this.lastCorrection.exercise,
+                student_answer: this.lastCorrection.studentAnswer,
+                expected_concept: this.lastCorrection.expectedConcept,
+                correct: this.lastCorrection.correct,
+                correction: this.lastCorrection.correction,
+                question: texto,
+                course: localStorage.getItem('adsu_selected_course') || 'data-science'
+            };
+            if (selectedModel) payload.model = selectedModel;
+
+            const response = await fetch(`${this.app.baseUrl}/api/exercise/discuss`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            if (!response.ok) throw new Error('Falha ao perguntar');
+            const dados = await response.json();
+            if (alvo) alvo.innerHTML = renderMarkdown(dados.answer || '');
+        } catch (error) {
+            console.error('Erro ao perguntar sobre a correção:', error);
+            if (alvo) alvo.innerText = 'Não consegui responder agora. Tente de novo em instantes.';
+        } finally {
+            if (this.followupSend) {
+                this.followupSend.disabled = false;
+                this.followupSend.innerText = 'Perguntar';
+            }
+        }
+    }
+
+    async revalidateWithComplement() {
+        if (!this.lastCorrection) return;
+        const campo = document.getElementById('followup-complement');
+        const complemento = campo ? campo.value.trim() : '';
+        if (!complemento) {
+            this.app.showToast('✍️ Escreva o que você quer acrescentar antes de enviar.');
+            return;
+        }
+
+        const ex = this.exercises[this.currentIndex];
+        const combinada = `${this.lastCorrection.studentAnswer}\n\nComplemento após a correção: ${complemento}`;
+
+        if (this.followupValidate) {
+            this.followupValidate.disabled = true;
+            this.followupValidate.innerHTML = '<span class="spinner-inline"></span> Corrigindo...';
+        }
+
+        try {
+            const result = await this.requestValidation(ex, combinada, true);
+            this.renderValidation(ex, combinada, result);
+            if (campo) campo.value = '';
+            if (this.followupComplement) this.followupComplement.open = false;
+            // A resposta complementada vira o rascunho do exercício: o aluno vê
+            // o texto final que foi corrigido, não só o que tinha errado antes.
+            if (this.answerInput) {
+                this.answerInput.value = combinada;
+                this.autoGrowAnswerInput();
+            }
+            this.saveCurrentDraft();
+            this.app.showToast(result.correct
+                ? '✅ O complemento entrou na correção.'
+                : '📝 Correção atualizada com o complemento.');
+        } catch (error) {
+            console.error('Erro ao corrigir complemento:', error);
+            this.app.showToast('❌ Não foi possível corrigir o complemento agora.');
+        } finally {
+            if (this.followupValidate) {
+                this.followupValidate.disabled = false;
+                this.followupValidate.innerText = '✓ Corrigir versão complementada';
             }
         }
     }
@@ -1329,6 +1745,7 @@ class AdsuApp {
         await this.loadOllamaModels();
         await this.loadStudentProgress();
         await this.loadSuggestNext();
+        if (window.audioCacheManager) window.audioCacheManager.load();
     }
 
     currentCourse() {
@@ -2239,6 +2656,152 @@ class AcervoManager {
     }
 }
 
+class AudioCacheManager {
+    constructor(app) {
+        this.app = app;
+        this.resumoEl = document.getElementById('audio-cache-resumo');
+        this.listaEl = document.getElementById('audio-cache-lista');
+        this.limiteEl = document.getElementById('audio-cache-limite');
+        this.pastaEl = document.getElementById('audio-cache-pasta');
+        this.ultimo = null;
+        this.dadosCarregados = false;
+
+        const refresh = document.getElementById('btn-audio-cache-refresh');
+        if (refresh) refresh.addEventListener('click', () => this.load());
+
+        const limpar = document.getElementById('btn-audio-cache-limpar');
+        if (limpar) limpar.addEventListener('click', () => this.limparTudo());
+
+        const salvar = document.getElementById('btn-audio-cache-salvar');
+        if (salvar) salvar.addEventListener('click', () => this.salvarLimite());
+    }
+
+    async load() {
+        if (!this.resumoEl) return;
+        try {
+            const res = await fetch(`${this.app.baseUrl}/api/tts/cache`);
+            if (!res.ok) throw new Error('Falha ao ler o cache de áudio');
+            this.renderir(await res.json());
+        } catch (erro) {
+            console.error(erro);
+            this.resumoEl.innerText = 'Não foi possível ler o cache de áudio.';
+        }
+    }
+
+    renderir(dados) {
+        this.ultimo = dados;
+        this.dadosCarregados = true;
+
+        const total = dados.total_mb.toLocaleString('pt-BR');
+        this.resumoEl.innerText =
+            `${dados.quantidade} aula(s) narrada(s) · ${total} MB de ${dados.limite_mb} MB`;
+
+        if (this.pastaEl && dados.pasta) this.pastaEl.innerText = dados.pasta;
+        // Só preenche o campo quando o aluno não está digitando nele.
+        if (this.limiteEl && document.activeElement !== this.limiteEl) {
+            this.limiteEl.value = dados.limite_mb;
+        }
+
+        if (!this.listaEl) return;
+        this.listaEl.innerHTML = '';
+
+        if (!dados.itens.length) {
+            const vazio = document.createElement('p');
+            vazio.className = 'audio-cache-vazio';
+            vazio.innerText = 'Nenhuma aula narrada ainda. Abra uma aula e clique em "Ouvir Aula".';
+            this.listaEl.appendChild(vazio);
+            return;
+        }
+
+        for (const item of dados.itens) {
+            const linha = document.createElement('div');
+            linha.className = 'audio-cache-item';
+
+            const info = document.createElement('div');
+            info.className = 'audio-cache-item-info';
+
+            const rotulo = document.createElement('div');
+            rotulo.className = 'audio-cache-item-rotulo';
+            rotulo.innerText = item.rotulo;
+
+            const meta = document.createElement('div');
+            meta.className = 'audio-cache-item-meta';
+            const partes = [`${item.tamanho_mb} MB`];
+            if (item.voz) partes.push(`voz ${item.voz}`);
+            if (item.criado_em) partes.push(new Date(item.criado_em).toLocaleString('pt-BR'));
+            meta.innerText = partes.join(' · ');
+
+            info.appendChild(rotulo);
+            info.appendChild(meta);
+
+            const botao = document.createElement('button');
+            botao.className = 'btn btn-secondary';
+            botao.innerText = '🗑 Apagar';
+            botao.addEventListener('click', () => this.apagar(item));
+
+            linha.appendChild(info);
+            linha.appendChild(botao);
+            this.listaEl.appendChild(linha);
+        }
+    }
+
+    async apagar(item) {
+        if (!confirm(`Apagar o áudio de "${item.rotulo}"? A aula continua disponível; só a narração precisa ser gerada de novo.`)) {
+            return;
+        }
+        try {
+            const res = await fetch(`${this.app.baseUrl}/api/tts/cache/${item.id}`, { method: 'DELETE' });
+            if (!res.ok) throw new Error('Falha ao apagar');
+            const dados = await res.json();
+            this.renderir(dados.cache);
+            this.app.showToast('🗑 Áudio apagado.');
+        } catch (erro) {
+            console.error(erro);
+            this.app.showToast('❌ Não foi possível apagar o áudio.');
+        }
+    }
+
+    async limparTudo() {
+        if (!confirm('Apagar todos os áudios narrados? As aulas continuam, mas cada uma precisará ser gerada de novo na próxima escuta.')) {
+            return;
+        }
+        try {
+            const res = await fetch(`${this.app.baseUrl}/api/tts/cache/limpar`, { method: 'POST' });
+            if (!res.ok) throw new Error('Falha ao limpar');
+            const dados = await res.json();
+            this.renderir(dados.cache);
+            this.app.showToast(`🗑 ${dados.removidos} áudio(s) apagado(s).`);
+        } catch (erro) {
+            console.error(erro);
+            this.app.showToast('❌ Não foi possível limpar o cache.');
+        }
+    }
+
+    async salvarLimite() {
+        if (!this.limiteEl) return;
+        const limite = parseInt(this.limiteEl.value, 10);
+        if (!Number.isFinite(limite) || limite < 50) {
+            this.app.showToast('⚠️ O limite mínimo é 50 MB.');
+            return;
+        }
+        try {
+            const res = await fetch(`${this.app.baseUrl}/api/tts/cache/limite`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ limite_mb: limite })
+            });
+            if (!res.ok) throw new Error('Falha ao salvar o limite');
+            const dados = await res.json();
+            this.renderir(dados.cache);
+            const extra = dados.removidos ? ` ${dados.removidos} áudio(s) antigo(s) apagado(s).` : '';
+            this.app.showToast(`✅ Limite em ${dados.limite_mb} MB.${extra}`);
+        } catch (erro) {
+            console.error(erro);
+            this.app.showToast('❌ Não foi possível salvar o limite.');
+        }
+    }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     window.adsuApp = new AdsuApp();
     window.lessonViewer = new LessonViewer(window.adsuApp);
@@ -2247,6 +2810,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.acervoManager = new AcervoManager(window.adsuApp);
     window.projectManager = new ProjectManager(window.adsuApp);
     window.sidebarManager = new SidebarManager();
+    window.audioCacheManager = new AudioCacheManager(window.adsuApp);
     window.appRouter = new AppRouter();
 
     // Wire completed lessons widget click

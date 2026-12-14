@@ -426,6 +426,7 @@ async def validate_exercise_answer(
     expected_concept: str,
     custom_model: str | None = None,
     course: str | None = None,
+    complement: bool = False,
 ) -> dict:
     """
     Avalia a resposta do aluno de forma semântica (não busca resposta exata).
@@ -438,6 +439,13 @@ async def validate_exercise_answer(
     model = custom_model
     if model is None and course == "ai-engineering" and settings.USE_ARENA_AI and settings.ARENA_API_KEY:
         model = settings.ARENA_MODEL
+    revisao = (
+        "\n**Contexto:** esta é uma versão revisada pelo aluno DEPOIS de receber a "
+        "correção. O trecho marcado como complemento é a resposta final dele: avalie "
+        "se o conjunto agora demonstra o conceito, mesmo que o texto original ainda "
+        "contenha o erro antigo.\n"
+        if complement else ""
+    )
     prompt = f"""Você é um avaliador pedagógico. Avalie a resposta do aluno ao exercício abaixo.
  
  **Exercício:**
@@ -448,7 +456,7 @@ async def validate_exercise_answer(
  
  **Resposta do aluno:**
  {student_answer}
- 
+{revisao}
  Avalie se o aluno demonstrou compreensão do conceito. Seja generoso: valorize o raciocínio correto mesmo que a sintaxe seja imperfeita.
  
  Responda APENAS com JSON válido, sem texto extra, no formato:
@@ -514,3 +522,66 @@ Responda APENAS com JSON válido:
         return parsed
 
     return {"hint": "Pense nos conceitos fundamentais do enunciado e tente dividir o problema em partes menores."}
+
+
+async def discuss_exercise_correction(
+    exercise: str,
+    student_answer: str,
+    expected_concept: str,
+    correct: bool,
+    correction: str | None,
+    question: str,
+    custom_model: str | None = None,
+    course: str | None = None,
+) -> dict:
+    """
+    Responde a dúvida do aluno depois da correção de um exercício.
+
+    O aluno já viu o certo/errado; aqui ele pergunta por quê, pede um
+    complemento ou quer um exemplo. O contexto da correção vai junto para o
+    mentor não responder no vazio.
+    """
+    model = custom_model
+    if model is None and course == "ai-engineering" and settings.USE_ARENA_AI and settings.ARENA_API_KEY:
+        model = settings.ARENA_MODEL
+
+    veredito = "correta" if correct else "incorreta"
+    prompt = f"""Você é o mentor da ADSU. O aluno acabou de ter um exercício corrigido e está tirando uma dúvida sobre a correção.
+
+**Exercício:**
+{exercise}
+
+**Conceito esperado:**
+{expected_concept}
+
+**Resposta do aluno:**
+{student_answer}
+
+**Resultado da correção:** {veredito}
+
+**Feedback que o aluno recebeu:**
+{correction or "(sem detalhes)"}
+
+**Dúvida do aluno:**
+{question}
+
+Responda diretamente à dúvida, em português claro e sem jargão desnecessário.
+- Se a resposta estava errada, aponte o erro específico e o raciocínio que faltou, sem repetir a correção inteira.
+- Se o aluno pedir complemento, traga um exemplo concreto ou um caso limite que amplie o conceito.
+- Se pedir para ir além, proponha um uso prático ou uma pergunta de acompanhamento.
+- Nunca entregue o código pronto de um exercício de programação: explique o caminho.
+Use no máximo 6 frases.
+
+Responda APENAS com JSON válido:
+{{"answer": "sua resposta aqui"}}"""
+
+    content = await generate_full_chat(
+        message=prompt,
+        model=model or settings.MENTOR_MODEL,
+    )
+
+    parsed = clean_and_parse_json(content)
+    if parsed is not None and isinstance(parsed.get("answer"), str):
+        return parsed
+
+    return {"answer": "Não consegui montar a explicação agora. Tente reformular a pergunta em uma frase."}

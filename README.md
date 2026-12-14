@@ -41,10 +41,16 @@ As capturas usam dados de demonstração e o modelo local `qwen2.5-coder:3b`.
   e próximo passo.
 - **Aula em voz alta** — leitura narrada das aulas curadas (vozes neurais
   gratuitas do Edge, com cache). Lê só o texto: blocos de código ficam de fora.
+  O player volta/avança 10 s, deixa arrastar a barra de posição e muda a
+  velocidade (0,6x–1,5x); o cache tem painel no Dashboard com teto de espaço
+  ajustável.
 - **Modo tela cheia** — a aula abre como modal sobre a interface, com coluna de
   leitura limitada e rolagem própria.
 - **Ensino socrático** — o mentor não entrega o código do exercício; dá pistas
   e só mostra a solução depois de duas tentativas reais.
+- **Pós-correção** — depois do certo/errado o aluno pergunta por que errou, pede
+  um exemplo e complementa a resposta; o mentor corrige de novo considerando a
+  resposta original + o complemento.
 - **Revisão espaçada (FSRS)** — flashcards gerados a partir das aulas.
 - **Pesquisa web** (Tavily) quando a pergunta exige dado fresco.
 - **Execução de código** na própria máquina, com tempo limite e sem acesso
