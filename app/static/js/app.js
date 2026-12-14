@@ -495,6 +495,12 @@ class LessonViewer {
         let guidedStatement = parsedSections["🧪 Exercício Guiado"] || '';
         let independentStatement = parsedSections["🏆 Exercício Independente"] || '';
 
+        // Conceito esperado genérico ("compreensão prática de X") deixava o
+        // validador sem nada concreto para comparar. O objetivo da aula é o
+        // resumo mais fiel do que o aluno deveria ter aprendido.
+        const objetivo = (parsedSections["🎯 Objetivo da Aula"] || '').trim();
+        const baseConceito = `${this.currentTopic}. ${objetivo}`.slice(0, 600);
+
         const exercises = [];
         
         if (guidedStatement) {
@@ -503,7 +509,7 @@ class LessonViewer {
                 type: 'guided',
                 topic: this.currentTopic,
                 statement: guidedStatement,
-                expected_concept: "Compreensão prática e execução dos passos do exercício guiado de " + this.currentTopic
+                expected_concept: `Passos do exercício guiado. ${baseConceito}`
             });
         }
         
@@ -513,7 +519,7 @@ class LessonViewer {
                 type: 'independent',
                 topic: this.currentTopic,
                 statement: independentStatement,
-                expected_concept: "Resolução autônoma do desafio de " + this.currentTopic
+                expected_concept: `Resolução autônoma do desafio. ${baseConceito}`
             });
         }
 
@@ -901,7 +907,8 @@ class ExerciseManager {
             const payload = {
                 exercise: ex.statement,
                 student_answer: answer,
-                expected_concept: ex.expected_concept
+                expected_concept: ex.expected_concept,
+                course: localStorage.getItem('adsu_selected_course') || 'data-science'
             };
             if (selectedModel) payload.model = selectedModel;
 
@@ -968,7 +975,8 @@ class ExerciseManager {
             const selectedModel = localStorage.getItem('adsu_selected_mentor_model');
             const payload = {
                 exercise: ex.statement,
-                student_answer: answer || null
+                student_answer: answer || null,
+                course: localStorage.getItem('adsu_selected_course') || 'data-science'
             };
             if (selectedModel) payload.model = selectedModel;
 

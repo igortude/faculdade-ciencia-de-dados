@@ -425,6 +425,7 @@ async def validate_exercise_answer(
     student_answer: str,
     expected_concept: str,
     custom_model: str | None = None,
+    course: str | None = None,
 ) -> dict:
     """
     Avalia a resposta do aluno de forma semântica (não busca resposta exata).
@@ -432,6 +433,11 @@ async def validate_exercise_answer(
     Returns:
         Dict com: correct (bool), feedback (str), explanation (str), hint (str)
     """
+    # Na trilha de IA o modelo local pequeno corrige mal (aceita resposta errada
+    # e inventa justificativa). Sem modelo escolhido, usa o mesmo da aula.
+    model = custom_model
+    if model is None and course == "ai-engineering" and settings.USE_ARENA_AI and settings.ARENA_API_KEY:
+        model = settings.ARENA_MODEL
     prompt = f"""Você é um avaliador pedagógico. Avalie a resposta do aluno ao exercício abaixo.
  
  **Exercício:**
@@ -455,7 +461,7 @@ async def validate_exercise_answer(
 
     content = await generate_full_chat(
         message=prompt,
-        model=custom_model or settings.MENTOR_MODEL,
+        model=model or settings.MENTOR_MODEL,
     )
 
     parsed = clean_and_parse_json(content)
@@ -475,6 +481,7 @@ async def generate_hint(
     exercise: str,
     student_answer: str | None = None,
     custom_model: str | None = None,
+    course: str | None = None,
 ) -> dict:
     """
     Gera dica parcial para um exercício sem revelar a resposta completa.
@@ -482,6 +489,9 @@ async def generate_hint(
     Returns:
         Dict com: hint (str)
     """
+    model = custom_model
+    if model is None and course == "ai-engineering" and settings.USE_ARENA_AI and settings.ARENA_API_KEY:
+        model = settings.ARENA_MODEL
     context = f"\n\nTentativa atual do aluno: {student_answer}" if student_answer else ""
 
     prompt = f"""Você é um tutor pedagógico. Dê UMA dica construtiva para o exercício abaixo.
@@ -496,7 +506,7 @@ Responda APENAS com JSON válido:
 
     content = await generate_full_chat(
         message=prompt,
-        model=custom_model or settings.MENTOR_MODEL,
+        model=model or settings.MENTOR_MODEL,
     )
 
     parsed = clean_and_parse_json(content)

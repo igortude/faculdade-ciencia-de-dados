@@ -89,12 +89,14 @@ class ExerciseValidateRequest(BaseModel):
     student_answer: str = Field(..., min_length=1, description="Resposta submetida pelo aluno")
     expected_concept: str = Field(..., description="Conceito esperado para avaliação semântica")
     model: str | None = Field(None, description="Modelo do mentor customizado")
+    course: str | None = Field(None, description="Trilha: data-science | ai-engineering")
 
 
 class ExerciseHintRequest(BaseModel):
     exercise: str = Field(..., description="Enunciado do exercício")
     student_answer: str | None = Field(None, description="Tentativa atual do aluno (opcional)")
     model: str | None = Field(None, description="Modelo do mentor customizado")
+    course: str | None = Field(None, description="Trilha: data-science | ai-engineering")
 
 
 class LessonCompleteRequest(BaseModel):
@@ -263,6 +265,7 @@ async def validate_answer(request: ExerciseValidateRequest):
         student_answer=request.student_answer,
         expected_concept=request.expected_concept,
         custom_model=request.model,
+        course=request.course,
     )
 
     # Registra dificuldade no ChromaDB se incorreto
@@ -297,6 +300,7 @@ async def get_hint(request: ExerciseHintRequest):
         exercise=request.exercise,
         student_answer=request.student_answer,
         custom_model=request.model,
+        course=request.course,
     )
     return result
 
