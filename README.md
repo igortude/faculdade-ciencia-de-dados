@@ -133,6 +133,7 @@ app/
   static/             # front-end
 docs/VISAO-PRODUTO.md # visão completa do produto
 docs/CURRICULO.md     # por que a ordem do curso é esta
+docs/TRILHA-IA-COMPLEMENTOS.md # o que falta no roadmap de IA e por quê
 docs/ACERVO.md        # como o aluno ensina o modelo com o próprio material
 docs/PRIMEIROS-PASSOS.md # guia do dia 1 e plano de 90 dias
 DEPLOY.md             # deploy com systemd
