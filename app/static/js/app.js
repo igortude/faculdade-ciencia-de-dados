@@ -318,6 +318,9 @@ class LessonViewer {
                 this.course = this.courseSelect.value;
                 localStorage.setItem('adsu_selected_course', this.course);
                 this.loadSuggestedTopics();
+                // Mantém o painel na mesma trilha do seletor
+                this.app.loadStudentProgress();
+                this.app.loadSuggestNext();
             });
         }
     }
@@ -1144,9 +1147,14 @@ class AdsuApp {
         await this.loadSuggestNext();
     }
 
+    currentCourse() {
+        return localStorage.getItem('adsu_selected_course') || 'data-science';
+    }
+
     async loadStudentProgress() {
         try {
-            const response = await fetch(`${this.baseUrl}/api/student/progress`);
+            const params = new URLSearchParams({ course: this.currentCourse() });
+            const response = await fetch(`${this.baseUrl}/api/student/progress?${params}`);
             if (!response.ok) return;
             const data = await response.json();
 
@@ -1181,7 +1189,8 @@ class AdsuApp {
 
     async loadSuggestNext() {
         try {
-            const response = await fetch(`${this.baseUrl}/api/student/suggest-next`);
+            const params = new URLSearchParams({ course: this.currentCourse() });
+            const response = await fetch(`${this.baseUrl}/api/student/suggest-next?${params}`);
             if (!response.ok) return;
             const data = await response.json();
 
@@ -1190,7 +1199,10 @@ class AdsuApp {
 
             if (data.found && data.topic) {
                 if (titleEl) titleEl.innerText = data.topic.topic || data.topic.id || 'Próximo tópico';
-                if (subEl) subEl.innerText = `Semestre ${data.semester}`;
+                if (subEl) {
+                    const rotulo = data.course === 'ai-engineering' ? 'Estágio' : 'Semestre';
+                    subEl.innerText = `${rotulo} ${data.semester}`;
+                }
             } else {
                 if (titleEl) titleEl.innerText = '🎉 Currículo Completo!';
                 if (subEl) subEl.innerText = data.message || 'Todos os tópicos concluídos';
