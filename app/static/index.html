@@ -243,6 +243,13 @@
                 <div class="lesson-layout">
                     <!-- Painel lateral de tópicos -->
                     <div class="lesson-topic-panel glass-panel">
+                        <div style="margin-bottom:14px;">
+                            <label for="lesson-course-select" style="display:block;font-size:12px;color:var(--text-muted);margin-bottom:6px;">Trilha de estudo</label>
+                            <select id="lesson-course-select" style="width:100%;padding:10px;border-radius:8px;background:rgba(255,255,255,0.05);color:var(--text-primary,#fff);border:1px solid rgba(255,255,255,0.12);">
+                                <option value="data-science">🎓 Ciência de Dados</option>
+                                <option value="ai-engineering">🤖 Engenharia de IA (para iniciantes)</option>
+                            </select>
+                        </div>
                         <div class="lesson-input-group">
                             <label>Tópico da Aula</label>
                             <textarea id="lesson-topic-input" rows="2" placeholder="Ex: Regressão Linear, Pandas DataFrames..."></textarea>

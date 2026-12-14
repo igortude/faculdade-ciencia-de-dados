@@ -61,15 +61,17 @@ def build_lesson_prompt(
     semester: int = 1,
     module: int = 1,
     lesson_type: LessonType = LessonType.MIXED,
+    course: str = "data-science",
 ) -> str:
     """
     Constrói o prompt completo para geração de aula estruturada em 9 seções.
 
     Args:
         topic: Tópico da aula
-        semester: Semestre no currículo (1-4)
-        module: Módulo dentro do semestre
+        semester: Semestre (Ciência de Dados) ou estágio (Engenharia de IA)
+        module: Módulo dentro do semestre/estágio
         lesson_type: Tipo de aula detectado
+        course: Trilha que está gerando a aula ("data-science" | "ai-engineering")
 
     Returns:
         Prompt formatado para envio ao LLM
@@ -101,7 +103,27 @@ def build_lesson_prompt(
         ),
     }
 
-    pedagogy_instruction = semester_pedagogy.get(semester, semester_pedagogy[1])
+    if course == "ai-engineering":
+        # Trilha de Engenharia de IA, adaptada para quem nunca estudou IA.
+        stage_name = "Estágio"
+        course_label = "da trilha de Engenharia de IA (adaptada para iniciante absoluto)"
+        domain = "Engenharia de IA"
+        pedagogy_instruction = (
+            "Nível do Aluno: LEIGO TOTAL em IA e em engenharia de software.\n"
+            "- Antes de usar QUALQUER termo técnico (LLM, token, contexto, embedding, vetor, "
+            "RAG, agente, API, banco vetorial, prompt), explique em 1 frase como se fosse para "
+            "alguém de outra área.\n"
+            "- Comece sempre pela intuição e por uma analogia do cotidiano; só depois o termo técnico.\n"
+            "- Se aparecer matemática, diga o que cada símbolo faz na prática, sem exigir conta.\n"
+            "- Conecte cada conceito à pergunta: 'por que um Engenheiro de IA precisa disso?'.\n"
+            "- Dentro de '📚 Explicação Técnica', inclua a subseção '### 🧾 Glossário do módulo' "
+            "com os termos novos, um por linha, definidos de forma simples."
+        )
+    else:
+        stage_name = "Semestre"
+        course_label = "do curso de Ciência de Dados"
+        domain = "Data Science"
+        pedagogy_instruction = semester_pedagogy.get(semester, semester_pedagogy[1])
 
     # Instrução específica por tipo de aula
     type_instructions = {
@@ -128,11 +150,51 @@ def build_lesson_prompt(
 
     instruction = type_instructions[lesson_type]
 
-    prompt = f"""Gere uma aula completa e rica sobre o tópico abaixo para um aluno do Semestre {semester}, Módulo {module} do curso de Ciência de Dados.
+    # Seção de código: na trilha de IA para iniciante nem todo tópico é de
+    # programação. Exigir 10 linhas de código força o modelo a inventar um
+    # exemplo fora do assunto (já aconteceu: aula sobre a profissão virou
+    # regressão com pandas), então a seção fica opcional/ilustrativa.
+    if course == "ai-engineering" and lesson_type != LessonType.CODING:
+        code_section = (
+            "[Se o tópico NÃO for de programação, escreva um exemplo mínimo (2 a 5 linhas) "
+            "que ilustre a ideia — pode ser pseudocódigo, uma chamada simples ou uma tabela. "
+            "NUNCA invente dataset, CSV ou modelo sem relação com o tópico. "
+            "Se for conceitual puro, escreva uma frase: 'Neste módulo não há código: o foco é entender X.']"
+        )
+        output_section = (
+            "[Mostre o que o aluno veria ao rodar o exemplo. Se não houver código, mostre o "
+            "resultado esperado em texto — por exemplo, o que o sistema responde.]"
+        )
+    else:
+        code_section = (
+            "[Código Python completo e executável. CADA linha relevante deve ter comentário "
+            "em português após o #. Use boas práticas. Mínimo 10 linhas de código real.]"
+        )
+        output_section = (
+            "[Mostre EXATAMENTE o que aparece no terminal/notebook quando o código acima é "
+            "executado. Use bloco de código markdown.]"
+        )
+
+    if course == "ai-engineering":
+        explanation_section = (
+            "[Explique em linguagem simples, do mais fácil ao mais difícil. Termine esta seção "
+            "com um bloco exatamente assim:\n"
+            "### 🧾 Glossário do módulo\n"
+            "- **Termo:** definição em uma frase, sem jargão.\n"
+            "Liste TODOS os termos técnicos que você usou acima, um por linha, com no mínimo 3 termos.]"
+        )
+    else:
+        explanation_section = (
+            f"[Definição formal com rigor adequado ao {stage_name.lower()} {semester}. Apresente a "
+            f"teoria de forma progressiva, do mais simples ao mais complexo. Use exemplos concretos "
+            f"de {domain}.]"
+        )
+
+    prompt = f"""Gere uma aula completa e rica sobre o tópico abaixo para um aluno do {stage_name} {semester}, Módulo {module} {course_label}.
 
 **Tópico:** {topic}
 
-**Maturidade Pedagógica e Rigor Matemático exigidos para o Semestre {semester}:**
+**Maturidade Pedagógica e Rigor exigidos para o {stage_name} {semester}:**
 {pedagogy_instruction}
 
 **Instrução especial:** {instruction}
@@ -141,19 +203,19 @@ def build_lesson_prompt(
 **IMPORTANTE:** Nunca utilize cabeçalhos '## ' adicionais dentro do corpo de cada seção (como para criar passos ou subdivisões), pois o parser do frontend depende exclusivamente desses 9 delimitadores oficiais. Para quaisquer divisões internas ou passos, utilize estritamente '### ' (nível 3) ou listas ordenadas/não-ordenadas.
 
 ## 🎯 Objetivo da Aula
-[O que o aluno vai aprender e por que isso é relevante na prática de Data Science. 2-3 frases motivadoras.]
+[O que o aluno vai aprender e por que isso é relevante na prática de {domain}. 2-3 frases motivadoras.]
 
 ## 💡 Conceito Intuitivo
 [Analogia do cotidiano que explique o conceito sem usar jargão técnico. Seja criativo e use situações do dia a dia. 1 parágrafo + a analogia em destaque.]
 
 ## 📚 Explicação Técnica
-[Definição formal com rigor adequado ao semestre {semester}. Apresente a teoria de forma progressiva, do mais simples ao mais complexo. Use exemplos concretos de Data Science.]
+{explanation_section}
 
 ## 💻 Código Comentado
-[Código Python completo e executável. CADA linha relevante deve ter comentário em português após o #. Use boas práticas. Mínimo 10 linhas de código real.]
+{code_section}
 
 ## 📤 Output Esperado
-[Mostre EXATAMENTE o que aparece no terminal/notebook quando o código acima é executado. Use bloco de código markdown.]
+{output_section}
 
 ## 🧪 Exercício Guiado
 [Exercício com PASSO A PASSO explícito. O aluno segue as instruções e pratica. Divida em 3-4 passos numerados. Inclua código parcial para completar.]
@@ -168,6 +230,9 @@ def build_lesson_prompt(
 [O que estudar em seguência lógica e por quê. Mencione conceitos ou técnicas que dependem desta aula. 2-3 frases + 1 sugestão de exercício adicional.]
 
 ---
+
+**REGRA SOBRE MATERIAL DE REFERÊNCIA:** se o texto trouxer um bloco `<material_do_aluno>`, ele é REFERÊNCIA, não parte da aula. Nunca copie, continue ou repita o texto dele, e nunca escreva as tags. Use só para conferir fatos e, no máximo, citar o título da fonte.
+
 Comece a aula agora. Seja didático, encorajador e detalhado. Qualidade acima de velocidade."""
 
     return prompt

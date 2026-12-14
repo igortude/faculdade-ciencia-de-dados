@@ -294,54 +294,91 @@ async def generate_lesson_stream(
     lesson_prompt: str | None = None,
     force_coder: bool = False,
     custom_model: str | None = None,
+    course: str = "data-science",
 ) -> AsyncGenerator[str, None]:
     """
     Gera aula completa em 9 seções via streaming.
 
     Args:
         topic: Tópico da aula (ex: "Regressão Linear")
-        semester: Semestre no currículo (1-4)
-        module: Módulo dentro do semestre
+        semester: Semestre (Ciência de Dados) ou estágio (Engenharia de IA)
+        module: Módulo dentro do semestre/estágio
         lesson_prompt: Prompt customizado (opcional, sobrescreve template padrão)
         force_coder: Força uso do especialista em código
         custom_model: Modelo do mentor customizado
+        course: Trilha que está gerando a aula ("data-science" | "ai-engineering")
 
     Yields:
         Tokens SSE do conteúdo da aula
     """
     from app.services.lesson_generator import build_lesson_prompt, detect_lesson_type
+    from app.services.curated import load_curated, sse_frames
+
+    # Aulas da trilha de IA são curadas (markdown escrito à mão). Quando existe
+    # arquivo para o tópico, ele é servido direto — sem passar pelo modelo.
+    curated = load_curated(course, semester, topic)
+    if curated is not None:
+        save_current_lesson(topic, semester, module)
+        for frame in sse_frames(curated):
+            yield frame
+        return
 
     if lesson_prompt is None:
         lesson_type = detect_lesson_type(topic)
-        lesson_prompt = build_lesson_prompt(topic, semester, module, lesson_type)
+        lesson_prompt = build_lesson_prompt(topic, semester, module, lesson_type, course=course)
 
     # Acervo do aluno como fonte principal da aula, quando houver material
     # relacionado ao tópico. Vai na mensagem, não no system prompt, para não
     # competir com a persona do mentor.
-    try:
-        trechos = search_acervo(query_text=topic, n_results=3)
-        if trechos:
-            material = "\n\n".join(
-                f"[{t['metadata'].get('title', 'material do aluno')}]\n{t['text'][:900]}"
-                for t in trechos
-            )
-            lesson_prompt += (
-                "\n\n<material_do_aluno>\n"
-                "O aluno adicionou este material ao acervo. Use-o como fonte principal "
-                "da aula, citando o título. Se ele não cobrir o tópico, complete com "
-                "seu conhecimento e deixe claro o que veio de onde.\n\n"
-                f"{material}\n"
-                "</material_do_aluno>"
-            )
-    except Exception:
-        pass
+    #
+    # Na trilha de Engenharia de IA o acervo já contém o próprio roadmap, e
+    # modelos pequenos copiam o trecho de referência para o fim da aula em vez
+    # de ensinar. Ali a aula vem do currículo, não do material colado.
+    if course != "ai-engineering":
+        try:
+            trechos = search_acervo(query_text=topic, n_results=3)
+            if trechos:
+                material = "\n\n".join(
+                    f"[{t['metadata'].get('title', 'material do aluno')}]\n{t['text'][:900]}"
+                    for t in trechos
+                )
+                lesson_prompt += (
+                    "\n\n<material_do_aluno>\n"
+                    "O aluno adicionou este material ao acervo. Use-o como fonte principal "
+                    "da aula, citando o título. Se ele não cobrir o tópico, complete com "
+                    "seu conhecimento e deixe claro o que veio de onde.\n\n"
+                    f"{material}\n"
+                    "</material_do_aluno>"
+                )
+        except Exception:
+            pass
 
     model, system_prompt = get_mentor_model(topic, force_coder=force_coder, custom_model=custom_model)
+
+    # Na trilha de IA, tópico ainda sem aula curada cai no modelo do seletor
+    # (Arena/Claude): o 3B local repete frases e inventa exemplos fora do tema.
+    if (
+        course == "ai-engineering"
+        and custom_model is None
+        and settings.USE_ARENA_AI
+        and settings.ARENA_API_KEY
+    ):
+        model = settings.ARENA_MODEL
 
     # Personaliza a aula com o perfil do aluno e registra a aula aberta,
     # para o chat seguinte já saber o contexto sem ele explicar nada.
     save_current_lesson(topic, semester, module)
     system_prompt = f"{system_prompt}\n\n{build_mentor_context()}"
+
+    if course == "ai-engineering":
+        system_prompt += (
+            "\n\n## TRILHA ATUAL: ENGENHARIA DE IA (para iniciante)\n"
+            "O aluno está na trilha de Engenharia de IA, adaptada para quem nunca estudou IA. "
+            "Explique como se fosse a primeira vez: intuição e analogia antes do termo técnico; "
+            "defina o jargão (LLM, token, embedding, RAG, agente, vetor) na primeira vez que usar; "
+            "e sempre conecte com 'por que um Engenheiro de IA precisa disso'. "
+            "Não presuma conhecimento de LLMs, bancos vetoriais, RAG ou agentes.\n"
+        )
 
     async for token in stream_chat(
         message=lesson_prompt,

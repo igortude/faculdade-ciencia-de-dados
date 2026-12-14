@@ -288,6 +288,10 @@ class LessonViewer {
         this.generatedContent = '';
         this.extractedExercises = [];
 
+        this.courseSelect = document.getElementById('lesson-course-select');
+        this.course = localStorage.getItem('adsu_selected_course') || 'data-science';
+        this.currentCourse = this.course;
+
         this.init();
     }
 
@@ -307,23 +311,35 @@ class LessonViewer {
         });
 
         this.loadSuggestedTopics();
+
+        if (this.courseSelect) {
+            this.courseSelect.value = this.course;
+            this.courseSelect.addEventListener('change', () => {
+                this.course = this.courseSelect.value;
+                localStorage.setItem('adsu_selected_course', this.course);
+                this.loadSuggestedTopics();
+            });
+        }
     }
 
     async loadSuggestedTopics() {
         if (!this.topicsList) return;
         try {
-            const response = await fetch(`${this.app.baseUrl}/api/lesson/topics`);
+            const response = await fetch(`${this.app.baseUrl}/api/lesson/topics?course=${encodeURIComponent(this.course)}`);
             if (!response.ok) throw new Error('Falha ao obter tópicos');
             const data = await response.json();
             
             this.topicsList.innerHTML = '';
+            const stageLabel = data.stage_label || 'Semestre';
+            const stageTitles = data.stage_titles || {};
             
-            // Render suggested topics by semester
+            // Render suggested topics by stage/semester
             for (const sem in data.topics) {
                 const group = document.createElement('div');
                 group.className = 'topic-semester-group';
                 
                 const label = document.createElement('span');
+                label.innerText = stageTitles[sem] || `${stageLabel} ${sem}`;
                 group.appendChild(label);
                 
                 data.topics[sem].forEach(t => {
@@ -347,9 +363,11 @@ class LessonViewer {
         }
     }
 
-    async generateLesson(topic, semester = 1, module = 1) {
+    async generateLesson(topic, semester = 1, module = 1, course = null) {
         if (!this.activeContainer || !this.emptyState) return;
 
+        const activeCourse = course || this.course;
+        this.currentCourse = activeCourse;
         this.currentTopic = topic;
         this.generatedContent = '';
         this.extractedExercises = [];
@@ -372,7 +390,7 @@ class LessonViewer {
 
         try {
             const selectedModel = localStorage.getItem('adsu_selected_mentor_model');
-            const payload = { topic, semester, module };
+            const payload = { topic, semester, module, course: this.currentCourse };
             if (selectedModel) payload.model = selectedModel;
 
             const response = await fetch(`${this.app.baseUrl}/api/lesson/generate`, {
@@ -562,7 +580,8 @@ class LessonViewer {
                 body: JSON.stringify({
                     topic_id: topicId,
                     score: 100,
-                    semester: this.currentSemester || 1,
+                    semester: this.currentSemester ?? 1,
+                    course: this.currentCourse || 'data-science',
                     lesson_sections: this.lessonSections || null
                 })
             });
@@ -1206,7 +1225,7 @@ class AdsuApp {
             if (topicInput) {
                 topicInput.value = topic;
             }
-            window.lessonsManager.generateLesson(topic, semester, module);
+            window.lessonsManager.generateLesson(topic, semester, module, 'data-science');
         }
     }
 

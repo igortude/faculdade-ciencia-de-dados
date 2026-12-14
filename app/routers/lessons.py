@@ -25,6 +25,13 @@ from app.services.mentor_service import (
     generate_hint,
 )
 from app.services.lesson_generator import SUGGESTED_TOPICS
+from app.services.courses import (
+    course_stages,
+    course_total_topics,
+    get_course,
+    iter_course_topics,
+    list_courses,
+)
 from app.services.database import (
     mark_lesson_completed,
     get_completed_lessons,
@@ -61,10 +68,11 @@ def normalize_topic_id(topic_name: str) -> str:
 
 class LessonGenerateRequest(BaseModel):
     topic: str = Field(..., min_length=2, description="Tópico da aula a ser gerada")
-    semester: int = Field(1, ge=1, le=4, description="Semestre do currículo (1-4)")
-    module: int = Field(1, ge=1, description="Módulo dentro do semestre")
+    semester: int = Field(1, ge=0, description="Semestre (DS) ou estágio (Engenharia de IA)")
+    module: int = Field(1, ge=1, description="Módulo dentro do semestre/estágio")
     force_coder: bool = Field(False, description="Forçar uso do modelo especialista em código")
     model: str | None = Field(None, description="Modelo do mentor customizado")
+    course: str = Field("data-science", description="Trilha: data-science | ai-engineering")
 
 
 class LessonChatRequest(BaseModel):
@@ -92,7 +100,8 @@ class LessonCompleteRequest(BaseModel):
     topic_id: str = Field(..., description="ID do tópico concluído")
     score: int = Field(100, ge=0, le=100, description="Nota de performance (0-100)")
     lesson_sections: dict | None = Field(None, description="Seções da aula para indexar no ChromaDB")
-    semester: int = Field(1, ge=1, le=4, description="Semestre do tópico")
+    semester: int = Field(1, ge=0, description="Semestre (DS) ou estágio (Engenharia de IA)")
+    course: str = Field("data-science", description="Trilha do tópico")
 
 
 class ResetRequest(BaseModel):
@@ -119,6 +128,7 @@ async def generate_lesson(request: LessonGenerateRequest):
             module=request.module,
             force_coder=request.force_coder,
             custom_model=request.model,
+            course=request.course,
         ),
         media_type="text/event-stream",
         headers={
@@ -150,22 +160,38 @@ async def lesson_chat(request: LessonChatRequest):
     )
 
 
+@router.get("/courses")
+async def get_courses():
+    """Lista as trilhas disponíveis (Ciência de Dados e Engenharia de IA)."""
+    return {"courses": list_courses(), "default": "data-science"}
+
+
 @router.get("/lesson/topics")
-async def get_suggested_topics(semester: int | None = None):
+async def get_suggested_topics(semester: int | None = None, course: str | None = None):
     """
-    Retorna lista de tópicos sugeridos organizados por semestre.
-    
-    Query param: ?semester=1 para filtrar por semestre específico.
+    Retorna a grade de tópicos de uma trilha, organizada por estágio/semestre.
+
+    Query params:
+      ?course=data-science | ai-engineering  (default: data-science)
+      ?semester=N                            (filtra um estágio/semestre)
     """
-    if semester is not None and semester in SUGGESTED_TOPICS:
+    stages = course_stages(course)
+    course_def = get_course(course)
+
+    if semester is not None and semester in stages:
         return {
-            "topics": {str(semester): SUGGESTED_TOPICS[semester]},
-            "total": len(SUGGESTED_TOPICS[semester]),
+            "course": course_def["id"],
+            "topics": {str(semester): stages[semester]},
+            "total": len(stages[semester]),
         }
 
     return {
-        "topics": {str(k): v for k, v in SUGGESTED_TOPICS.items()},
-        "total": sum(len(v) for v in SUGGESTED_TOPICS.values()),
+        "course": course_def["id"],
+        "title": course_def["title"],
+        "stage_label": course_def["stage_label"],
+        "stage_titles": {str(k): v for k, v in course_def["stage_titles"].items()},
+        "topics": {str(k): v for k, v in stages.items()},
+        "total": sum(len(v) for v in stages.values()),
     }
 
 
@@ -298,22 +324,32 @@ async def research(q: str, max_results: int = 3):
 # ---------------------------------------------------------------------------
 
 @router.get("/student/progress")
-async def student_progress():
+async def student_progress(course: str | None = None):
     """
-    Retorna o progresso real do aluno com base no banco SQLite.
-    
-    Returns JSON com: completed, total, percentage, streak, profile, by_semester
+    Retorna o progresso real do aluno para uma trilha, com base no SQLite.
+
+    Query param: ?course=data-science | ai-engineering (default: data-science)
+
+    Returns JSON com: completed_lessons, total_topics, percentage, streak,
+    profile, by_semester
     """
     completed = get_completed_lessons()
     profile = get_student_profile()
 
-    # Total de tópicos no currículo
-    total_topics = sum(len(v) for v in SUGGESTED_TOPICS.values())
+    stages = course_stages(course)
+    total_topics = course_total_topics(course)
     completed_ids = {lesson["topic_id"] for lesson in completed}
 
-    # Progresso por semestre
+    # Só conta aulas que pertencem a esta trilha (slugs são únicos por curso).
+    course_ids = {
+        normalize_topic_id(t.get("topic", ""))
+        for topics in stages.values()
+        for t in topics
+    }
+    completed_in_course = [c for c in completed if c["topic_id"] in course_ids]
+
     by_semester = {}
-    for sem_num, topics in SUGGESTED_TOPICS.items():
+    for sem_num, topics in stages.items():
         sem_completed = sum(1 for t in topics if normalize_topic_id(t.get("topic", "")) in completed_ids)
         by_semester[str(sem_num)] = {
             "total": len(topics),
@@ -322,10 +358,11 @@ async def student_progress():
         }
 
     return {
-        "completed_lessons": completed,
+        "course": get_course(course)["id"],
+        "completed_lessons": completed_in_course,
         "total_topics": total_topics,
-        "completed_count": len(completed),
-        "percentage": round(len(completed) / total_topics * 100, 1) if total_topics else 0,
+        "completed_count": len(completed_in_course),
+        "percentage": round(len(completed_in_course) / total_topics * 100, 1) if total_topics else 0,
         "streak": profile.get("study_streak", 0),
         "profile": profile,
         "by_semester": by_semester,
@@ -352,30 +389,32 @@ async def reset_progress(body: ResetRequest):
 
 
 @router.get("/student/suggest-next")
-async def suggest_next_topic():
+async def suggest_next_topic(course: str | None = None):
     """
-    Analisa aulas concluídas e sugere o próximo tópico do currículo a estudar.
-    Segue a ordem natural dos semestres e módulos.
+    Analisa aulas concluídas e sugere o próximo tópico da trilha escolhida.
+
+    Query param: ?course=data-science | ai-engineering (default: data-science)
+    Segue a ordem natural dos estágios/semestres e módulos.
     """
     completed = get_completed_lessons()
     completed_ids = {lesson["topic_id"] for lesson in completed}
 
-    # Percorre semestres em ordem e retorna o primeiro tópico não concluído
-    for sem_num in sorted(SUGGESTED_TOPICS.keys()):
-        for topic in SUGGESTED_TOPICS[sem_num]:
-            topic_name = topic.get("topic", "")
-            topic_id = normalize_topic_id(topic_name)
-            if topic_id not in completed_ids:
-                return {
-                    "found": True,
-                    "semester": sem_num,
-                    "topic": topic,
-                }
+    # Percorre a trilha em ordem e retorna o primeiro tópico não concluído.
+    for stage_num, topic in iter_course_topics(course):
+        topic_id = normalize_topic_id(topic.get("topic", ""))
+        if topic_id not in completed_ids:
+            return {
+                "found": True,
+                "semester": stage_num,
+                "course": get_course(course)["id"],
+                "topic": topic,
+            }
 
     # Todos concluídos!
     return {
         "found": False,
-        "message": "Parabéns! Você concluiu todos os tópicos do currículo! 🎉",
+        "course": get_course(course)["id"],
+        "message": "Parabéns! Você concluiu todos os tópicos desta trilha! 🎉",
     }
 
 

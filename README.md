@@ -51,6 +51,27 @@ As capturas usam dados de demonstração e o modelo local `qwen2.5-coder:3b`.
 - **Guia de primeiro contato** — apresentação que abre sozinha na primeira vez
   e ensina o método, a rotina e o plano de 90 dias.
 
+## Duas trilhas
+
+A ADSU começou como curso de **Ciência de Dados**. Agora ela também hospeda uma
+segunda trilha, **Engenharia de IA**, adaptada para quem nunca estudou IA.
+
+| Trilha | Estágios | Progresso |
+|---|---|---|
+| 🎓 Ciência de Dados | 4 semestres, 61 tópicos | separado |
+| 🤖 Engenharia de IA | Fundação + Bloco 1 (12 tópicos no piloto) | separado |
+
+As aulas da trilha de IA são **curadas em markdown**, escritas à mão e
+versionadas em `app/content/ai-engineering/`. Motivo: o modelo local pequeno
+repetia frases e inventava exemplos fora do tema. O arquivo curado é servido
+direto (resposta imediata, sem custo de geração); o mentor continua atuando no
+chat, e você pode escolher qual modelo responde — inclusive os routers da
+Arena.ai.
+
+Quando um tópico ainda não tem aula curada, a trilha de IA usa o modelo do
+seletor em vez do modelo local pequeno. O teste `test_curated.py` falha se
+algum tópico da trilha ficar sem aula escrita ou sem as 9 seções.
+
 ## Stack
 
 | Camada | Tecnologia |
@@ -104,6 +125,7 @@ Sem esse arquivo o mentor funciona, mas deixa de personalizar nível e trilha.
 ```
 app/
   context/            # perfil do aluno (privado) + exemplo
+  content/            # aulas curadas em markdown (trilha de Engenharia de IA)
   routers/            # endpoints FastAPI
   services/           # mentor, LLM, memória, aulas, quizzes, projetos
   static/             # front-end
