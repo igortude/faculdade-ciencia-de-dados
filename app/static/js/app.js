@@ -1503,7 +1503,8 @@ class AdsuApp {
                         message: message,
                         model: selectedModel,
                         history: this.conversationHistory.slice(-10), // Send last 10 turns
-                        lesson_context: this.currentLessonContext || null
+                        lesson_context: this.currentLessonContext || null,
+                        course: localStorage.getItem('adsu_selected_course') || 'data-science'
                     })
                 });
 

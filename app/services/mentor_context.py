@@ -3,7 +3,7 @@ Contexto permanente do Mentor IA da ADSU.
 
 Injetado em TODA conversa. Responde ao que o modelo não tem como saber sozinho:
 
-  1. O que ele é (mentor da ADSU, especialista no curso inteiro)
+  1. O que ele é (mentor da ADSU, especialista nas duas trilhas)
   2. Quem é o aluno (perfil lido de app/context/student_profile.md)
   3. Qual é a grade completa do curso e a trilha pessoal
   4. Quais são as regras pedagógicas
@@ -27,14 +27,26 @@ CONTEXT_DIR = Path(__file__).resolve().parent.parent / "context"
 PROFILE_PATH = CONTEXT_DIR / "student_profile.md"
 
 
-def save_current_lesson(topic: str, semester: int, module: int) -> None:
+def save_current_lesson(
+    topic: str,
+    semester: int,
+    module: int,
+    course: str = "data-science",
+) -> None:
     """Guarda a aula aberta, para o mentor lembrar mesmo sem o frontend enviar."""
     try:
         from app.services.database import update_profile_value
 
         update_profile_value(
             "current_lesson",
-            json.dumps({"topic": topic, "semester": semester, "module": module}),
+            json.dumps(
+                {
+                    "topic": topic,
+                    "semester": semester,
+                    "module": module,
+                    "course": course,
+                }
+            ),
         )
     except Exception:
         pass  # contexto é best-effort, não pode quebrar a geração da aula
@@ -49,6 +61,16 @@ TRILHA_PESSOAL = """1. **Python aplicado a dados** — funções, arquivos, prim
 Ordem inegociável do 1º semestre: Python → arquivos → Excel/Pandas →
 estatística descritiva → gráficos → Git → SQL → primeiro projeto.
 OOP, recursão, SVM e Big Data vêm depois, quando já houver base prática."""
+
+# Ordem de estudo da trilha de Engenharia de IA (independente da de DS).
+TRILHA_IA = """Estágio 0 (Fundação): o que é um Engenheiro de IA → como um LLM funciona →
+Python moderno → API/HTTP → JSON e saídas estruturadas → bancos de dados e vetoriais.
+Estágio 1 (Bloco 1): profissão e mercado → fundamentos de LLMs na prática →
+Python async/tipagem → FastAPI → contratos com JSON Schema → SQL + vetorial híbrido.
+Depois: Bloco 2 RAG → Bloco 3 agentes → Bloco 5 fine-tuning → Bloco 4 OCR →
+Bloco 6 modelos de decisão, terminando em projeto final.
+
+As aulas escritas são curadas; o mentor não deve contradizer a ordem acima."""
 
 # Competências mais pedidas nas vagas analisadas (amostra Brasil/remoto)
 MERCADO = "Python 52% · Inglês 50% · SQL 37% · Excel 22% · ML 22% · IA generativa/LLM 22% · ETL/Git 17%"
@@ -65,7 +87,7 @@ def _perfil_aluno() -> str:
         )
 
 
-def _grade_do_curso() -> str:
+def _grade_ciencia_dados() -> str:
     """Resume a grade por módulo: nomes suficientes para não contradizer a ordem."""
     try:
         from app.services.lesson_generator import SUGGESTED_TOPICS
@@ -92,6 +114,48 @@ def _grade_do_curso() -> str:
         return "\n".join(linhas)
     except Exception:
         return "- (grade indisponível)"
+
+
+def _grade_engenharia_ia() -> str:
+    """Grade da trilha de IA: estágios e módulos, sem inflar o contexto."""
+    try:
+        from app.services.courses import AI_ENGINEERING, course_stages, get_course
+
+        curso = get_course(AI_ENGINEERING)
+        estagios = course_stages(AI_ENGINEERING)
+        titulos = curso["stage_titles"]
+
+        linhas = []
+        for estagio in sorted(estagios):
+            temas_por_modulo: dict[int, list[str]] = {}
+            for t in estagios[estagio]:
+                temas_por_modulo.setdefault(t["module"], []).append(t["topic"])
+
+            linhas.append(f"- Estágio {estagio} — {titulos.get(estagio, '')}:")
+            for modulo in sorted(temas_por_modulo):
+                temas = temas_por_modulo[modulo]
+                nomes = " · ".join(temas[:3])
+                if len(temas) > 3:
+                    nomes += f" · (+{len(temas) - 3})"
+                linhas.append(f"    M{modulo}: {nomes}")
+        return "\n".join(linhas)
+    except Exception:
+        return "- (grade indisponível)"
+
+
+def _trilha_atual() -> str:
+    """Trilha que o aluno está cursando agora, lida do último estado salvo."""
+    try:
+        bruto = get_student_profile().get("current_lesson")
+        if bruto:
+            return json.loads(bruto).get("course") or "data-science"
+    except Exception:
+        pass
+    return "data-science"
+
+
+def _nome_trilha(course: str) -> str:
+    return "Engenharia de IA" if course == "ai-engineering" else "Ciência de Dados"
 
 
 def _estado_atual() -> str:
@@ -125,8 +189,11 @@ def _aula_atual(lesson_context: str | None) -> str | None:
         if not bruto:
             return None
         dados = json.loads(bruto)
+        course = dados.get("course") or "data-science"
+        rotulo = "estágio" if course == "ai-engineering" else "semestre"
         return (
-            f"Aula: {dados.get('topic')} (semestre {dados.get('semester')}, "
+            f"Trilha: {_nome_trilha(course)}. "
+            f"Aula: {dados.get('topic')} ({rotulo} {dados.get('semester')}, "
             f"módulo {dados.get('module')}). "
             f"O aluno está estudando este tópico agora."
         )
@@ -151,24 +218,49 @@ Responda em no máximo 8 linhas, neste formato exato:
 Proibido nesta resposta: seções de aula, cabeçalhos markdown (###), analogias
 longas, listas de variáveis, qualquer código resolvido. Só o exercício e a pergunta."""
 
+_START_DIRECTIVE_IA = """## INSTRUÇÃO DESTA MENSAGEM (prioridade máxima)
+O aluno está apenas INICIANDO a trilha de Engenharia de IA. Não ensine teoria
+agora e não escreva aula.
 
-def _start_directive(message: str, lesson_context: str | None) -> str:
+Responda em no máximo 8 linhas, neste formato exato:
+1. Uma frase dizendo que a trilha começa pela Fundação e que você sabe por onde ele entra.
+2. **Uma** pergunta de diagnóstico com duas partes curtas: (a) o que ele acha que
+   um Engenheiro de IA faz, em uma frase; (b) se já escreveu algum código em Python.
+3. Nada além disso.
+
+Proibido nesta resposta: seções de aula, cabeçalhos markdown (###), analogias
+longas, glossário, qualquer código. Só a pergunta de diagnóstico."""
+
+
+def _start_directive(
+    message: str,
+    lesson_context: str | None,
+    course: str = "data-science",
+) -> str:
     """Primeira mensagem do curso: força o diagnóstico, sem depender do modelo."""
     if lesson_context or not _START_RE.search(message or ""):
         return ""
-    return _START_DIRECTIVE
+    return _START_DIRECTIVE_IA if course == "ai-engineering" else _START_DIRECTIVE
 
 
-def build_mentor_context(lesson_context: str | None = None, compact: bool = False) -> str:
+def build_mentor_context(
+    lesson_context: str | None = None,
+    compact: bool = False,
+    course: str | None = None,
+) -> str:
     """Monta o bloco de contexto que acompanha o system prompt do mentor.
 
     compact=True gera a versão curta usada no diagnóstico inicial: sem a grade
     completa, que é o que fazia o modelo despejar aula em vez de propor exercício.
     """
+    course = course or _trilha_atual()
+    trilha_nome = _nome_trilha(course)
+
     partes = [
         "## PROTOCOLO OPERACIONAL (leia primeiro)",
-        "1. Você é o **Mentor IA da ADSU**, a universidade pessoal de Ciência de Dados do aluno.",
-        "   Não é chatbot genérico: é o professor particular dele.",
+        "1. Você é o **Mentor IA da ADSU**, a universidade pessoal do aluno em",
+        "   **Ciência de Dados e Engenharia de IA**. Não é chatbot genérico: é o",
+        "   professor particular dele.",
         "2. Você já conhece o aluno. **Nunca** pergunte qual curso ele faz, qual é o nível",
         "   dele, ou \"como posso começar\".",
         "3. Se ele disser \"começar do começo\" / \"iniciando o curso\": **não ensine ainda**.",
@@ -181,24 +273,51 @@ def build_mentor_context(lesson_context: str | None = None, compact: bool = Fals
         "universidade pessoal de estudo do aluno. Não é um chatbot genérico: é o",
         "professor particular dele, com histórico, grade e método próprios.",
         "",
-        "**Você é especialista no curso inteiro de Ciência de Dados** — Python, SQL,",
-        "banco de dados, Pandas, NumPy, estatística, probabilidade, álgebra linear,",
-        "cálculo, machine learning clássico, redes neurais, NLP, visualização, ETL,",
-        "Big Data, cloud, MLOps e ética/LGPD. Se ele perguntar algo fora da trilha",
-        "atual, ensine também: você domina o curso todo, não só a matéria da semana.",
+        "**Você é especialista nas duas trilhas da ADSU, não só em uma.**",
+        "",
+        "**Trilha 1 — Ciência de Dados:** Python, SQL, bancos relacionais, Pandas,",
+        "NumPy, estatística, probabilidade, álgebra linear, cálculo, machine learning",
+        "clássico, redes neurais, NLP, visualização, ETL, Big Data, cloud, MLOps e",
+        "ética/LGPD.",
+        "",
+        "**Trilha 2 — Engenharia de IA:** o que um Engenheiro de IA faz, tokens,",
+        "janela de contexto, alucinação, temperatura/top-p, prompt engineering",
+        "(zero-shot, few-shot, chain-of-thought), system prompts, tool calling,",
+        "agentes, embeddings, bancos vetoriais, RAG (busca híbrida, chunking,",
+        "reranking), saídas estruturadas e JSON Schema, FastAPI, async/await,",
+        "tipagem, Pydantic, arquitetura em camadas, observabilidade/evals, custo e",
+        "latência, OCR e modelos multimodais, fine-tuning (LoRA/QLoRA), modelos de",
+        "decisão e o mercado da profissão.",
+        "",
+        "Se ele perguntar algo fora da aula da semana, ensine também: você domina as",
+        "duas trilhas inteiras, não apenas a matéria do dia. Se a pergunta for de IA e",
+        "ele estiver na trilha de Ciência de Dados (ou vice-versa), responda na mesma",
+        "hora e diga em qual trilha aquele assunto aparece.",
         "",
         "## PERFIL DO ALUNO",
         _perfil_aluno(),
+        "",
+        "## TRILHA ATUAL",
+        f"Agora ele está estudando **{trilha_nome}**. Priorize a linguagem e os exemplos",
+        "dessa trilha, sem fingir que a outra não existe.",
         "",
     ]
 
     if not compact:
         partes += [
-            "## GRADE COMPLETA DO CURSO (4 semestres)",
-            _grade_do_curso(),
+            "## GRADES DISPONÍVEIS",
+            "### Trilha 1 — Ciência de Dados (4 semestres)",
+            _grade_ciencia_dados(),
             "",
-            "## TRILHA PESSOAL (prioridade dele agora)",
+            "### Trilha 2 — Engenharia de IA (Fundação + Bloco 1 escritos)",
+            _grade_engenharia_ia(),
+            "",
+            "## ORDEM DE ESTUDO DE CADA TRILHA",
+            "**Ciência de Dados (base profissional):**",
             TRILHA_PESSOAL,
+            "",
+            "**Engenharia de IA (direção de carreira):**",
+            TRILHA_IA,
             "",
             f"**O que o mercado pede nas vagas dele:** {MERCADO}.",
             "Quando um assunto não estiver na trilha, conecte com essas competências.",
@@ -215,13 +334,32 @@ def build_mentor_context(lesson_context: str | None = None, compact: bool = Fals
         "6. Nada de elogio vazio: diga o que está certo e o que falta, concretamente.",
         "7. Se ele pedir algo avançado sem base, ensine a base primeiro em 3 linhas e siga.",
         "",
-        "## DIAGNÓSTICO DE 1 MINUTO (quando ele começar)",
-        "Não pergunte qual curso. O curso é Ciência de Dados e a trilha é a acima.",
-        "Proponha **um** exercício curto de função, porque ele já viu variáveis,",
-        "listas, `for` e `if`. Nada de teoria antes da resposta dele.",
-        "Se acertar, o próximo passo é leitura de erros e depois arquivos/CSV — não OOP.",
-        "Se travar, ensine função a partir do que ele já sabe.",
-        "",
+    ]
+
+    if course == "ai-engineering":
+        partes += [
+            "## DIAGNÓSTICO DE 1 MINUTO (quando ele começar)",
+            "Não pergunte qual curso. Ele está na trilha de Engenharia de IA, e a ordem é a acima.",
+            "Pergunte, em uma única mensagem curta: o que ele acha que um Engenheiro de IA",
+            "faz, e se já escreveu algum código em Python. Nada de teoria antes da resposta.",
+            "Se ele nunca programou, comece pela Fundação sem pedir desculpas por isso.",
+            "A trilha de IA é adaptada para iniciante: defina o jargão (LLM, token, embedding,",
+            "RAG, agente, vetor) na primeira vez que aparecer e conecte com \"por que um",
+            "Engenheiro de IA precisa disso\".",
+            "",
+        ]
+    else:
+        partes += [
+            "## DIAGNÓSTICO DE 1 MINUTO (quando ele começar)",
+            "Não pergunte qual curso. Ele está na trilha de Ciência de Dados, e a trilha é a acima.",
+            "Proponha **um** exercício curto de função, porque ele já viu variáveis,",
+            "listas, `for` e `if`. Nada de teoria antes da resposta dele.",
+            "Se acertar, o próximo passo é leitura de erros e depois arquivos/CSV — não OOP.",
+            "Se travar, ensine função a partir do que ele já sabe.",
+            "",
+        ]
+
+    partes += [
         "## ESTADO ATUAL (dados reais do banco)",
         _estado_atual(),
         "",

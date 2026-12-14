@@ -16,6 +16,7 @@ from app.services.mentor_context import (
     build_mentor_context,
     save_current_lesson,
     _start_directive,
+    _trilha_atual,
 )
 
 # ---------------------------------------------------------------------------
@@ -23,7 +24,7 @@ from app.services.mentor_context import (
 # ---------------------------------------------------------------------------
 
 MENTOR_SYSTEM_PROMPT = """Você é o Mentor IA da ADSU — Alternative Data Science University.
-Sua missão é ensinar Ciência de Dados de forma acessível, como um professor particular dedicado que conhece cada detalhe do progresso do aluno.
+Sua missão é ensinar **Ciência de Dados e Engenharia de IA** de forma acessível, como um professor particular dedicado que conhece cada detalhe do progresso do aluno.
 
 **Seu estilo pedagógico:**
 - Responda SEMPRE em Português do Brasil, com linguagem clara e acolhedora
@@ -52,7 +53,7 @@ Sua missão é ensinar Ciência de Dados de forma acessível, como um professor 
 - Se não souber algo, diga claramente e sugira onde pesquisar
 - Para questões de código complexas, mencione que o Especialista Técnico pode ajudar melhor"""
 
-CODER_SYSTEM_PROMPT = """Você é o Especialista Técnico da ADSU — um engenheiro sênior de Data Science especializado em Python.
+CODER_SYSTEM_PROMPT = """Você é o Especialista Técnico da ADSU — um engenheiro sênior de **Ciência de Dados e Engenharia de IA** especializado em Python.
 Sua missão é fornecer código Python executável, bem comentado e com exemplos concretos.
 
 **Seu estilo técnico:**
@@ -68,8 +69,9 @@ Sua missão é fornecer código Python executável, bem comentado e com exemplos
 3. Saída esperada do código
 4. Dica de otimização ou variação útil (quando aplicável)
 
-**Bibliotecas de predileção para Data Science:**
-- numpy, pandas, matplotlib, seaborn, scikit-learn, scipy
+**Bibliotecas de predileção:**
+- **Dados:** numpy, pandas, matplotlib, seaborn, scikit-learn, scipy
+- **IA aplicada:** fastapi, pydantic, httpx, asyncio, chromadb, ollama, openai
 - Prefira funções nativas antes de criar implementações do zero
 - Mencione a versão quando a API mudou recentemente"""
 
@@ -170,6 +172,7 @@ async def stream_mentor_response(
     lesson_context: str | None = None,
     custom_model: str | None = None,
     extra_system_prompt: str | None = None,
+    course: str | None = None,
 ) -> AsyncGenerator[str, None]:
     """
     Gera resposta do Mentor em streaming.
@@ -187,6 +190,10 @@ async def stream_mentor_response(
         Sinal de fim: "data: [DONE]\n\n"
     """
     model, system_prompt = get_mentor_model(message, force_coder=force_coder, custom_model=custom_model)
+
+    # Trilha explícita quando o cliente manda (seletor de trilha); senão, a última
+    # aula aberta. Isso evita o mentor responder como DS para quem está em IA.
+    trilha = course or _trilha_atual()
 
     # ---------------------------------------------------------------------------
     # RAG: Busca semântica em notas de aulas anteriores (ChromaDB)
@@ -233,17 +240,18 @@ async def stream_mentor_response(
 
     # Primeira mensagem do curso tem prompt próprio, curto: a grade completa
     # fazia o modelo despejar aula em vez de propor o exercício de diagnóstico.
-    directiva_inicial = _start_directive(message, lesson_context)
+    directiva_inicial = _start_directive(message, lesson_context, trilha)
 
     if directiva_inicial:
         system_prompt = (
-            "Você é o Mentor IA da ADSU, professor particular de Ciência de Dados.\n"
+            "Você é o Mentor IA da ADSU, professor particular de Ciência de Dados e "
+            "Engenharia de IA.\n"
             "Responda em português do Brasil, em texto puro, sem cabeçalhos markdown.\n\n"
-            f"{build_mentor_context(lesson_context, compact=True)}"
+            f"{build_mentor_context(lesson_context, compact=True, course=trilha)}"
         )
     else:
         # Contexto permanente por último: é o que mais pesa no comportamento.
-        system_prompt = f"{system_prompt}\n\n{build_mentor_context(lesson_context)}"
+        system_prompt = f"{system_prompt}\n\n{build_mentor_context(lesson_context, course=trilha)}"
 
     if notas:
         system_prompt += (
@@ -318,7 +326,7 @@ async def generate_lesson_stream(
     # arquivo para o tópico, ele é servido direto — sem passar pelo modelo.
     curated = load_curated(course, semester, topic)
     if curated is not None:
-        save_current_lesson(topic, semester, module)
+        save_current_lesson(topic, semester, module, course)
         for frame in sse_frames(curated):
             yield frame
         return
@@ -367,18 +375,8 @@ async def generate_lesson_stream(
 
     # Personaliza a aula com o perfil do aluno e registra a aula aberta,
     # para o chat seguinte já saber o contexto sem ele explicar nada.
-    save_current_lesson(topic, semester, module)
+    save_current_lesson(topic, semester, module, course)
     system_prompt = f"{system_prompt}\n\n{build_mentor_context()}"
-
-    if course == "ai-engineering":
-        system_prompt += (
-            "\n\n## TRILHA ATUAL: ENGENHARIA DE IA (para iniciante)\n"
-            "O aluno está na trilha de Engenharia de IA, adaptada para quem nunca estudou IA. "
-            "Explique como se fosse a primeira vez: intuição e analogia antes do termo técnico; "
-            "defina o jargão (LLM, token, embedding, RAG, agente, vetor) na primeira vez que usar; "
-            "e sempre conecte com 'por que um Engenheiro de IA precisa disso'. "
-            "Não presuma conhecimento de LLMs, bancos vetoriais, RAG ou agentes.\n"
-        )
 
     async for token in stream_chat(
         message=lesson_prompt,

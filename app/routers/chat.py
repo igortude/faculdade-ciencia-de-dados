@@ -21,6 +21,7 @@ class ChatRequest(BaseModel):
     system_prompt: str | None = None
     history: list[dict] | None = None
     lesson_context: str | None = None
+    course: str | None = None
 
 
 @router.post("/chat")
@@ -38,6 +39,7 @@ async def chat_stream(request: ChatRequest):
             lesson_context=request.lesson_context,
             custom_model=request.model,
             extra_system_prompt=request.system_prompt,
+            course=request.course,
         ),
         media_type="text/event-stream",
         headers={

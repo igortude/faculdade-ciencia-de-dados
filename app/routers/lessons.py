@@ -81,6 +81,7 @@ class LessonChatRequest(BaseModel):
     history: list[dict] | None = Field(None, description="Histórico de conversa")
     force_coder: bool = Field(False, description="Forçar uso do modelo de código")
     model: str | None = Field(None, description="Modelo do mentor customizado")
+    course: str | None = Field(None, description="Trilha: data-science | ai-engineering")
 
 
 class ExerciseValidateRequest(BaseModel):
@@ -151,6 +152,7 @@ async def lesson_chat(request: LessonChatRequest):
             force_coder=request.force_coder,
             lesson_context=request.lesson_context,
             custom_model=request.model,
+            course=request.course,
         ),
         media_type="text/event-stream",
         headers={

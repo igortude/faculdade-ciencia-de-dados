@@ -32,8 +32,10 @@ As capturas usam dados de demonstração e o modelo local `qwen2.5-coder:3b`.
 ## O que tem dentro
 
 - **Mentor IA com contexto permanente** — sabe quem é o aluno, o nível real, a
-  grade inteira do curso e em qual aula ele está. Não pergunta "qual curso você
-  quer fazer?".
+  grade inteira das duas trilhas e em qual aula ele está. Não pergunta "qual
+  curso você quer fazer?". É especialista em **Ciência de Dados e Engenharia de
+  IA**: responde sobre LLMs, RAG e agentes mesmo quando a aula do dia é de
+  pandas, e diz em qual trilha cada assunto aparece.
 - **Aulas em 9 seções** — objetivo, conceito intuitivo, técnica, código
   comentado, output esperado, exercício guiado, exercício independente, revisão
   e próximo passo.
