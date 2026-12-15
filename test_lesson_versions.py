@@ -133,6 +133,40 @@ def test_prompt_de_reescrita_pede_outra_abordagem():
     assert "Não reaproveite frases" in reescrita
 
 
+def test_estagio_errado_ainda_serve_a_aula_curada(monkeypatch):
+    """
+    O botão \"Gerar Aula\" manda o estágio padrão (1). Para um tópico do estágio
+    0 a aula tem que continuar vindo do markdown curado, não do modelo.
+    """
+    topico = "Como um LLM funciona sem matemática: tokens, contexto e alucinação"
+    chamou = {"modelo": False}
+
+    async def falso_stream_chat(message, model=None, system_prompt=None, history=None, options=None):
+        chamou["modelo"] = True
+        yield "data: AULA DO MODELO\n\n"
+
+    monkeypatch.setattr(mentor_service, "stream_chat", falso_stream_chat)
+    monkeypatch.setattr(
+        mentor_service, "get_mentor_model", lambda *a, **k: ("modelo", "system")
+    )
+    monkeypatch.setattr(mentor_service, "build_mentor_context", lambda: "")
+
+    async def coletar():
+        return [
+            frame
+            async for frame in mentor_service.generate_lesson_stream(
+                topico, semester=1, module=1, course="ai-engineering"
+            )
+        ]
+
+    frames = asyncio.run(coletar())
+    assert chamou["modelo"] is False
+    assert frames[-1] == "data: [DONE]\n\n"
+    texto = "".join(f[6:].replace("\\n", "\n") for f in frames[:-1])
+    assert "## 🎯 Objetivo da Aula" in texto
+    assert "## ➡️ Próximo Passo" in texto
+
+
 def test_variante_nao_serve_a_aula_curada_de_novo(monkeypatch):
     topico = "Como um LLM funciona sem matemática: tokens, contexto e alucinação"
     save_lesson_version(

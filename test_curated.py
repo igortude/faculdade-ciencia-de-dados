@@ -16,6 +16,7 @@ from app.services.courses import (
 from app.services.curated import (
     CURATED_DIRS,
     curated_path,
+    find_curated,
     load_curated,
     sse_frames,
     topic_slug,
@@ -89,6 +90,32 @@ def test_english_lessons_put_translation_beside_the_english():
 def test_data_science_has_no_curated_lessons():
     """A trilha de DS continua sendo gerada pelo mentor, não curada."""
     assert load_curated("data-science", 1, "Variáveis em Python") is None
+
+
+def test_find_curated_ignores_the_stage_hint():
+    """
+    Tópico digitado no campo livre chega com o estágio padrão. O arquivo é que
+    sabe em qual estágio a aula mora — sem isso a aula curada vira geração do
+    modelo (lenta e fora do padrão).
+    """
+    topico = "Como um LLM funciona sem matemática: tokens, contexto e alucinação"
+    estagio_real = next(
+        stage
+        for stage, topics in course_stages(AI_ENGINEERING).items()
+        if any(t["topic"] == topico for t in topics)
+    )
+    assert load_curated(AI_ENGINEERING, estagio_real + 1, topico) is None
+
+    achado = find_curated(AI_ENGINEERING, topico)
+    assert achado is not None
+    estagio, corpo = achado
+    assert estagio == estagio_real
+    assert corpo.startswith("#")
+
+
+def test_find_curated_returns_none_for_unknown_topic():
+    assert find_curated(AI_ENGINEERING, "Tópico que ninguém escreveu") is None
+    assert find_curated(DATA_SCIENCE, "Variáveis em Python") is None
 
 
 def test_courses_do_not_share_topic_slugs():

@@ -52,6 +52,29 @@ def load_curated(course: str, stage: int, topic: str) -> str | None:
     return path.read_text(encoding="utf-8") if path else None
 
 
+def find_curated(course: str, topic: str) -> tuple[int, str] | None:
+    """
+    (estágio, markdown) da aula curada, procurando em todos os estágios.
+
+    O estágio que vem da tela é só uma pista: ao digitar o tópico no campo livre
+    (ou reabrir uma aula antiga) o frontend manda o estágio padrão, que pode não
+    ser o da aula. O arquivo é a fonte de verdade.
+    """
+    raiz = CURATED_DIRS.get(course)
+    if raiz is None:
+        return None
+    nome = f"{topic_slug(topic)}.md"
+    for pasta in sorted(raiz.glob("estagio-*")):
+        try:
+            estagio = int(pasta.name.split("-", 1)[1])
+        except (IndexError, ValueError):
+            continue
+        arquivo = pasta / nome
+        if arquivo.is_file():
+            return estagio, arquivo.read_text(encoding="utf-8")
+    return None
+
+
 def sse_frames(text: str, chunk_chars: int = 180):
     """
     Fatia o markdown em frames SSE iguais aos do `stream_chat`.

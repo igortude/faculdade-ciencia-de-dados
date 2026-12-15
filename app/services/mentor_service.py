@@ -351,13 +351,20 @@ async def generate_lesson_stream(
         Tokens SSE do conteúdo da aula
     """
     from app.services.lesson_generator import build_lesson_prompt, detect_lesson_type
-    from app.services.curated import load_curated, sse_frames, topic_slug
+    from app.services.curated import find_curated, load_curated, sse_frames, topic_slug
 
     # Aulas da trilha de IA são curadas (markdown escrito à mão). Quando existe
     # arquivo para o tópico, ele é servido direto — sem passar pelo modelo.
     # Já a partir da segunda versão o aluno pediu outra didática: aí o texto
     # curado vira referência e o modelo reescreve.
+    #
+    # O estágio que vem da tela é só uma pista — ao digitar o tópico no campo
+    # livre ele chega com o padrão. O arquivo do tópico diz onde a aula mora.
     curated = load_curated(course, semester, topic)
+    if curated is None:
+        achado = find_curated(course, topic)
+        if achado is not None:
+            semester, curated = achado
     if curated is not None and not variante:
         save_current_lesson(topic, semester, module, course)
         for frame in sse_frames(curated):

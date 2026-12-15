@@ -34,6 +34,48 @@ function renderMarkdown(md) {
     return escapeHtmlText(text);
 }
 
+/**
+ * Lê um stream SSE da ADSU (`data: <trecho>\n\n`, encerrando com `data: [DONE]`).
+ *
+ * O pedaço que chegou cortado no meio de uma linha fica no buffer até o
+ * próximo read: sem isso, um token partido entre dois chunks era perdido e a
+ * aula terminava com frases faltando.
+ *
+ * Devolve o texto completo; `aoAtualizar` recebe o acumulado a cada frame.
+ */
+async function consumirSse(response, aoAtualizar) {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
+    let texto = '';
+    let terminou = false;
+
+    while (!terminou) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const blocos = buffer.split('\n\n');
+        buffer = blocos.pop();  // frame incompleto: espera o resto
+
+        for (const bloco of blocos) {
+            for (const linha of bloco.split('\n')) {
+                if (!linha.startsWith('data: ')) continue;
+                const token = linha.slice(6);
+                if (token.trim() === '[DONE]') {
+                    terminou = true;
+                    break;
+                }
+                texto += token.replace(/\\n/g, '\n');
+                if (aoAtualizar) aoAtualizar(texto);
+            }
+            if (terminou) break;
+        }
+    }
+
+    return texto;
+}
+
 // Aviso flutuante usado por todas as telas. A mensagem entra como texto,
 // nunca como HTML: algumas trazem o "detail" devolvido pelo servidor.
 function mostrarAviso(message) {
@@ -297,6 +339,7 @@ class LessonViewer {
         this.currentVersionId = null;
         this.currentVariant = 0;
         this.currentModule = 1;
+        this.lessonAbort = null;  // requisição de aula em andamento
 
         this.courseSelect = document.getElementById('lesson-course-select');
         this.course = localStorage.getItem('adsu_selected_course') || 'data-science';
@@ -765,7 +808,7 @@ class LessonViewer {
         this.extractedExercises = [];
         this.currentSemester = semester;
         this.currentVersionId = null;
-        this.currentVariant = 0;
+        this.currentVariant = variante;
         this.versions = [];
         this.esconderVersoes();
         this.syncVoiceOptions(activeCourse);
@@ -789,6 +832,13 @@ class LessonViewer {
         const isCode = this.app.detectCodeContext(topic);
         this.updateModelBadge(isCode ? 'coder' : 'mentor');
 
+        // Uma geração por vez: se outra aula começa antes desta terminar, a
+        // anterior é cancelada — evita gastar tokens e deixar a tela presa em
+        // "Gerando" quando o clique dispara duas requisições.
+        if (this.lessonAbort) this.lessonAbort.abort();
+        const controle = new AbortController();
+        this.lessonAbort = controle;
+
         try {
             const selectedModel = localStorage.getItem('adsu_selected_mentor_model');
             const payload = { topic, semester, module, course: this.currentCourse, variante };
@@ -797,47 +847,29 @@ class LessonViewer {
             const response = await fetch(`${this.app.baseUrl}/api/lesson/generate`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
+                body: JSON.stringify(payload),
+                signal: controle.signal
             });
 
             if (!response.ok) throw new Error('Erro ao solicitar geração de aula');
 
-            const reader = response.body.getReader();
-            const decoder = new TextDecoder('utf-8');
-            
             this.streamOutput.innerHTML = '';
-            let accumulated = '';
-            
+
             if (this.progressFill) this.progressFill.style.width = '30%';
 
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
+            const accumulated = await consumirSse(response, (parcial) => {
+                this.generatedContent = parcial;
+                this.streamOutput.innerHTML = renderMarkdown(parcial);
 
-                const chunk = decoder.decode(value);
-                const lines = chunk.split('\n');
+                // Progressive highlight
+                this.streamOutput.querySelectorAll('pre code').forEach((block) => {
+                    hljs.highlightElement(block);
+                });
 
-                for (const line of lines) {
-                    if (line.startsWith('data: ')) {
-                        const token = line.slice(6);
-                        if (token.trim() === '[DONE]') break;
-                        
-                        // Handle newlines
-                        accumulated += token.replace(/\\n/g, '\n');
-                        this.generatedContent = accumulated;
-                        this.streamOutput.innerHTML = renderMarkdown(accumulated);
-                        
-                        // Progressive highlight
-                        this.streamOutput.querySelectorAll('pre code').forEach((block) => {
-                            hljs.highlightElement(block);
-                        });
-
-                        // Keep scroll near bottom during generation
-                        const panel = this.streamOutput.parentElement;
-                        panel.scrollTop = panel.scrollHeight;
-                    }
-                }
-            }
+                // Keep scroll near bottom during generation
+                const panel = this.streamOutput.parentElement;
+                panel.scrollTop = panel.scrollHeight;
+            });
 
             // Success finalization
             if (this.progressFill) this.progressFill.style.width = '100%';
@@ -871,12 +903,17 @@ class LessonViewer {
             await this.carregarVersoes();
 
         } catch (error) {
+            // Cancelamento (outra aula começou) não é erro para o aluno.
+            if (error.name === 'AbortError') return;
             console.error('Erro na geração da aula:', error);
             this.streamOutput.innerHTML = `<p style="color:var(--color-danger)">Erro na geração da aula. Verifique se o Ollama está ativo. Detalhes: ${error.message}</p>`;
             this.progressBar.classList.remove('animating');
             if (this.progressFill) this.progressFill.style.width = '0%';
         } finally {
-            if (this.generateBtn) this.generateBtn.disabled = false;
+            if (this.lessonAbort === controle) {
+                this.lessonAbort = null;
+                if (this.generateBtn) this.generateBtn.disabled = false;
+            }
         }
     }
 
@@ -2322,36 +2359,18 @@ class AdsuApp {
 
                 if (!response.ok) throw new Error('API communication error');
 
-                const reader = response.body.getReader();
-                const decoder = new TextDecoder('utf-8');
-                let accumulated = '';
-                
                 bubbleContent.innerHTML = '';
 
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
+                const accumulated = await consumirSse(response, (parcial) => {
+                    bubbleContent.innerHTML = renderMarkdown(parcial);
 
-                    const chunk = decoder.decode(value);
-                    const lines = chunk.split('\n');
+                    // Highlight
+                    bubbleContent.querySelectorAll('pre code').forEach((block) => {
+                        hljs.highlightElement(block);
+                    });
 
-                    for (const line of lines) {
-                        if (line.startsWith('data: ')) {
-                            const token = line.slice(6);
-                            if (token.trim() === '[DONE]') break;
-
-                            accumulated += token.replace(/\\n/g, '\n');
-                            bubbleContent.innerHTML = renderMarkdown(accumulated);
-                            
-                            // Highlight
-                            bubbleContent.querySelectorAll('pre code').forEach((block) => {
-                                hljs.highlightElement(block);
-                            });
-
-                            historyContainer.scrollTop = historyContainer.scrollHeight;
-                        }
-                    }
-                }
+                    historyContainer.scrollTop = historyContainer.scrollHeight;
+                });
 
                 // Save AI response
                 this.conversationHistory.push({ role: 'assistant', content: accumulated });
