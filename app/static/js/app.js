@@ -288,6 +288,16 @@ class LessonViewer {
         this.generatedContent = '';
         this.extractedExercises = [];
 
+        this.versionBar = document.getElementById('lesson-version-bar');
+        this.versionSelect = document.getElementById('lesson-version-select');
+        this.newVersionBtn = document.getElementById('btn-new-lesson-version');
+        this.versionHint = document.getElementById('lesson-version-hint');
+        this.versions = [];
+        this.versionsMax = 5;
+        this.currentVersionId = null;
+        this.currentVariant = 0;
+        this.currentModule = 1;
+
         this.courseSelect = document.getElementById('lesson-course-select');
         this.course = localStorage.getItem('adsu_selected_course') || 'data-science';
         this.currentCourse = this.course;
@@ -353,6 +363,13 @@ class LessonViewer {
 
         this.conectarEventosAudio();
         this.initAudioPlayer();
+
+        if (this.versionSelect) {
+            this.versionSelect.addEventListener('change', () => this.trocarVersao());
+        }
+        if (this.newVersionBtn) {
+            this.newVersionBtn.addEventListener('click', () => this.gerarNovaVersao());
+        }
 
         const backdrop = document.getElementById('lesson-fullscreen-backdrop');
         if (backdrop) backdrop.addEventListener('click', () => this.exitFullscreen());
@@ -737,22 +754,29 @@ class LessonViewer {
         }
     }
 
-    async generateLesson(topic, semester = 1, module = 1, course = null) {
+    async generateLesson(topic, semester = 1, module = 1, course = null, variante = 0) {
         if (!this.activeContainer || !this.emptyState) return;
 
         const activeCourse = course || this.course;
         this.currentCourse = activeCourse;
         this.currentTopic = topic;
+        this.currentModule = module || 1;
         this.generatedContent = '';
         this.extractedExercises = [];
         this.currentSemester = semester;
+        this.currentVersionId = null;
+        this.currentVariant = 0;
+        this.versions = [];
+        this.esconderVersoes();
         this.syncVoiceOptions(activeCourse);
         this.stopAudio();
         
         // Show loading / active view
         this.emptyState.style.display = 'none';
         this.activeContainer.style.display = 'flex';
-        this.titleText.innerText = `Gerando: ${topic}`;
+        this.titleText.innerText = variante
+            ? `Nova versão ${variante} de: ${topic}`
+            : `Gerando: ${topic}`;
         this.streamOutput.innerHTML = '<div style="color:var(--text-muted)">Iniciando conexão com o Mentor...</div>';
         if (this.progressFill) {
             this.progressFill.style.width = '10%';
@@ -767,7 +791,7 @@ class LessonViewer {
 
         try {
             const selectedModel = localStorage.getItem('adsu_selected_mentor_model');
-            const payload = { topic, semester, module, course: this.currentCourse };
+            const payload = { topic, semester, module, course: this.currentCourse, variante };
             if (selectedModel) payload.model = selectedModel;
 
             const response = await fetch(`${this.app.baseUrl}/api/lesson/generate`, {
@@ -841,6 +865,11 @@ class LessonViewer {
             // Extract exercises from the generated text
             this.extractExercisesFromContent(accumulated);
 
+            // Histórico: guarda esta explicação e mostra o seletor de versões.
+            // Se a gravação falhar, a aula continua na tela normalmente.
+            await this.salvarVersao(accumulated);
+            await this.carregarVersoes();
+
         } catch (error) {
             console.error('Erro na geração da aula:', error);
             this.streamOutput.innerHTML = `<p style="color:var(--color-danger)">Erro na geração da aula. Verifique se o Ollama está ativo. Detalhes: ${error.message}</p>`;
@@ -848,6 +877,159 @@ class LessonViewer {
             if (this.progressFill) this.progressFill.style.width = '0%';
         } finally {
             if (this.generateBtn) this.generateBtn.disabled = false;
+        }
+    }
+
+    esconderVersoes() {
+        if (this.versionBar) this.versionBar.style.display = 'none';
+        if (this.versionSelect) {
+            this.versionSelect.innerHTML = '';
+            this.versionSelect.disabled = false;
+        }
+        if (this.versionHint) this.versionHint.innerText = '';
+    }
+
+    async salvarVersao(conteudo) {
+        if (!conteudo || !this.currentTopic) return null;
+        try {
+            const resposta = await fetch(`${this.app.baseUrl}/api/lesson/versions`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    topic: this.currentTopic,
+                    course: this.currentCourse || 'data-science',
+                    semester: this.currentSemester ?? 1,
+                    module: this.currentModule || 1,
+                    content: conteudo,
+                    model: localStorage.getItem('adsu_selected_mentor_model') || null
+                })
+            });
+            if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+            const dados = await resposta.json();
+            this.currentVersionId = dados.version.id;
+            this.currentVariant = dados.version.variant;
+            return dados.version;
+        } catch (erro) {
+            console.error('Falha ao guardar versão da aula:', erro);
+            this.app.showToast('⚠️ Aula gerada, mas não deu para guardar no histórico de versões.');
+            return null;
+        }
+    }
+
+    async carregarVersoes() {
+        if (!this.versionSelect || !this.currentTopic) return;
+        const params = new URLSearchParams({
+            topic: this.currentTopic,
+            course: this.currentCourse || 'data-science'
+        });
+        try {
+            const resposta = await fetch(`${this.app.baseUrl}/api/lesson/versions?${params}`);
+            if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+            const dados = await resposta.json();
+            this.versions = dados.versions || [];
+            this.versionsMax = dados.max || this.versionsMax;
+            this.renderizarVersoes();
+        } catch (erro) {
+            console.error('Falha ao carregar versões da aula:', erro);
+        }
+    }
+
+    renderizarVersoes() {
+        if (!this.versionBar || !this.versionSelect) return;
+        if (!this.versions.length) {
+            this.esconderVersoes();
+            return;
+        }
+        this.versionSelect.innerHTML = this.versions.map(v => {
+            const rotulo = v.variant === 1 ? 'Versão 1 (original)' : `Versão ${v.variant}`;
+            return `<option value="${v.id}">${rotulo} · ${this.formatarDataVersao(v.created_at)}</option>`;
+        }).join('');
+        if (this.currentVersionId) {
+            this.versionSelect.value = String(this.currentVersionId);
+        }
+        this.versionBar.style.display = 'flex';
+        if (this.versionHint) {
+            const total = this.versions.length;
+            this.versionHint.innerText = total >= this.versionsMax
+                ? `${total} guardadas — a mais antiga sai na próxima`
+                : `${total} de ${this.versionsMax} guardadas`;
+        }
+    }
+
+    formatarDataVersao(iso) {
+        const data = new Date(iso);
+        if (Number.isNaN(data.getTime())) return '';
+        const hoje = new Date();
+        const hora = data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        if (data.toDateString() === hoje.toDateString()) return hora;
+        const dia = data.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+        return `${dia} ${hora}`;
+    }
+
+    gerarNovaVersao() {
+        if (!this.currentTopic || (this.newVersionBtn && this.newVersionBtn.disabled)) return;
+        const maiorSalva = this.versions.reduce(
+            (maior, v) => Math.max(maior, v.variant || 0),
+            this.currentVariant || 0
+        );
+        this.generateLesson(
+            this.currentTopic,
+            this.currentSemester ?? 1,
+            this.currentModule || 1,
+            this.currentCourse || 'data-science',
+            maiorSalva + 1
+        );
+    }
+
+    async trocarVersao() {
+        if (!this.versionSelect) return;
+        const id = parseInt(this.versionSelect.value, 10);
+        if (!id || id === this.currentVersionId) return;
+        await this.carregarVersao(id);
+    }
+
+    async carregarVersao(id) {
+        if (!id) return;
+        if (this.versionSelect) this.versionSelect.disabled = true;
+        try {
+            const resposta = await fetch(`${this.app.baseUrl}/api/lesson/versions/${id}`);
+            if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+            const versao = await resposta.json();
+
+            this.stopAudio();
+            this.currentVersionId = versao.id;
+            this.currentVariant = versao.variant;
+            this.currentTopic = versao.topic || this.currentTopic;
+            this.currentCourse = versao.course || this.currentCourse;
+            this.currentSemester = versao.semester;
+            this.currentModule = versao.module;
+            this.titleText.innerText = this.currentTopic;
+            this.aplicarConteudoNoPainel(versao.content);
+            if (this.versionSelect) this.versionSelect.value = String(versao.id);
+        } catch (erro) {
+            console.error('Falha ao abrir versão da aula:', erro);
+            this.app.showToast('⚠️ Não foi possível abrir essa versão da aula.');
+        } finally {
+            if (this.versionSelect) this.versionSelect.disabled = false;
+        }
+    }
+
+    aplicarConteudoNoPainel(conteudo) {
+        this.generatedContent = conteudo;
+        this.streamOutput.innerHTML = renderMarkdown(conteudo);
+        this.streamOutput.querySelectorAll('pre code').forEach((block) => {
+            hljs.highlightElement(block);
+        });
+        if (this.progressFill) this.progressFill.style.width = '100%';
+        if (this.progressBar) this.progressBar.classList.remove('animating');
+        if (this.actionBar) this.actionBar.style.display = 'flex';
+        this.lessonSections = this.parseLessonSections(conteudo);
+        const completeBtn = document.getElementById('btn-complete-lesson');
+        if (completeBtn) completeBtn.style.display = 'inline-flex';
+        this.app.setLessonContext(this.currentTopic, conteudo);
+        this.extractExercisesFromContent(conteudo);
+        if (this.streamOutput && this.streamOutput.parentElement) {
+            this.streamOutput.parentElement.scrollTop = 0;
         }
     }
 
@@ -1016,6 +1198,10 @@ class LessonViewer {
     resetLesson() {
         this.exitFullscreen();
         this.stopAudio();
+        this.esconderVersoes();
+        this.versions = [];
+        this.currentVersionId = null;
+        this.currentVariant = 0;
         if (this.emptyState) this.emptyState.style.display = 'flex';
         const completeBtn = document.getElementById('btn-complete-lesson');
         if (completeBtn) {
@@ -1864,12 +2050,12 @@ class AdsuApp {
         }
 
         window.appRouter.navigateTo('page-aulas');
-        if (window.lessonsManager) {
+        if (window.lessonViewer) {
             const topicInput = document.getElementById('lesson-topic-input');
             if (topicInput) {
                 topicInput.value = topic;
             }
-            window.lessonsManager.generateLesson(topic, semester, module, this.currentCourse());
+            window.lessonViewer.generateLesson(topic, semester, module, this.currentCourse());
         }
     }
 
@@ -1953,12 +2139,12 @@ class AdsuApp {
                 div.addEventListener('click', () => {
                     modal.style.display = 'none';
                     window.appRouter.navigateTo('page-aulas');
-                    if (window.lessonsManager) {
+                    if (window.lessonViewer) {
                         const topicInput = document.getElementById('lesson-topic-input');
                         if (topicInput) {
                             topicInput.value = meta.topic;
                         }
-                        window.lessonsManager.generateLesson(meta.topic, meta.semester, meta.module);
+                        window.lessonViewer.generateLesson(meta.topic, meta.semester, meta.module);
                     }
                 });
 

@@ -19,6 +19,7 @@ from app.services.mentor_context import (
     _trilha_atual,
 )
 from app.services.courses import TRILHAS_CURADAS
+from app.services.database import get_latest_lesson_version
 
 # ---------------------------------------------------------------------------
 # System Prompts
@@ -296,6 +297,33 @@ async def stream_mentor_response(
         yield token
 
 
+def _resumo_para_reescrita(conteudo: str, limite: int = 1800) -> str:
+    """
+    Resumo enxuto da aula anterior para o modelo não repetir a mesma coisa.
+
+    Fica com o título de cada seção e a primeira frase de cada uma; é o
+    suficiente para o modelo saber o que já foi dito sem gastar contexto com a
+    aula inteira.
+    """
+    linhas: list[str] = []
+    secao: str | None = None
+    for bruta in conteudo.splitlines():
+        linha = bruta.strip()
+        if linha.startswith("## "):
+            secao = linha[3:].strip()
+            linhas.append(f"\n{secao}")
+            continue
+        if secao is None or not linha:
+            continue
+        if linha.startswith(("#", "```", "|", "---", ">")):
+            continue
+        linhas.append(f"- {linha[:220]}")
+        secao = None
+
+    resumo = "\n".join(linhas).strip()
+    return resumo[:limite]
+
+
 async def generate_lesson_stream(
     topic: str,
     semester: int = 1,
@@ -304,6 +332,7 @@ async def generate_lesson_stream(
     force_coder: bool = False,
     custom_model: str | None = None,
     course: str = "data-science",
+    variante: int = 0,
 ) -> AsyncGenerator[str, None]:
     """
     Gera aula completa em 9 seções via streaming.
@@ -316,17 +345,20 @@ async def generate_lesson_stream(
         force_coder: Força uso do especialista em código
         custom_model: Modelo do mentor customizado
         course: Trilha que está gerando a aula ("data-science" | "ai-engineering")
+        variante: >0 pede outra explicação do mesmo tópico (a anterior não ficou clara)
 
     Yields:
         Tokens SSE do conteúdo da aula
     """
     from app.services.lesson_generator import build_lesson_prompt, detect_lesson_type
-    from app.services.curated import load_curated, sse_frames
+    from app.services.curated import load_curated, sse_frames, topic_slug
 
     # Aulas da trilha de IA são curadas (markdown escrito à mão). Quando existe
     # arquivo para o tópico, ele é servido direto — sem passar pelo modelo.
+    # Já a partir da segunda versão o aluno pediu outra didática: aí o texto
+    # curado vira referência e o modelo reescreve.
     curated = load_curated(course, semester, topic)
-    if curated is not None:
+    if curated is not None and not variante:
         save_current_lesson(topic, semester, module, course)
         for frame in sse_frames(curated):
             yield frame
@@ -334,7 +366,24 @@ async def generate_lesson_stream(
 
     if lesson_prompt is None:
         lesson_type = detect_lesson_type(topic)
-        lesson_prompt = build_lesson_prompt(topic, semester, module, lesson_type, course=course)
+        resumo_anterior = None
+        aula_base = None
+        if variante:
+            anterior = get_latest_lesson_version(topic_slug(topic), course)
+            if anterior:
+                resumo_anterior = _resumo_para_reescrita(anterior["content"])
+            if curated:
+                aula_base = curated[:9000]
+        lesson_prompt = build_lesson_prompt(
+            topic,
+            semester,
+            module,
+            lesson_type,
+            course=course,
+            variante=variante,
+            resumo_anterior=resumo_anterior,
+            aula_base=aula_base,
+        )
 
     # Acervo do aluno como fonte principal da aula, quando houver material
     # relacionado ao tópico. Vai na mensagem, não no system prompt, para não

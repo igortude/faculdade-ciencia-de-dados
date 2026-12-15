@@ -3,6 +3,10 @@ Router FastAPI para aulas, exercícios, pesquisa e progresso — ADSU Fase 4
 
 Endpoints:
   POST /api/lesson/generate    — Gera aula completa em 9 seções (SSE)
+  POST /api/lesson/versions    — Guarda uma versão da aula
+  GET  /api/lesson/versions    — Lista as versões guardadas de um tópico
+  GET  /api/lesson/versions/{id} — Abre uma versão guardada
+  DELETE /api/lesson/versions/{id} — Apaga uma versão guardada
   POST /api/lesson/chat        — Chat contextualizado na aula (SSE)
   GET  /api/lesson/topics      — Lista tópicos sugeridos por semestre
   POST /api/lesson/complete    — Marca aula como concluída
@@ -17,6 +21,8 @@ Endpoints:
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+
+from app.config import settings
 
 from app.services.quiz_service import generate_flashcards_for_lesson
 from app.services.mentor_service import (
@@ -38,6 +44,10 @@ from app.services.database import (
     mark_lesson_completed,
     get_completed_lessons,
     get_student_profile,
+    save_lesson_version,
+    list_lesson_versions,
+    get_lesson_version,
+    delete_lesson_version,
 )
 from app.services.memory_service import (
     add_lesson_section,
@@ -75,6 +85,21 @@ class LessonGenerateRequest(BaseModel):
     force_coder: bool = Field(False, description="Forçar uso do modelo especialista em código")
     model: str | None = Field(None, description="Modelo do mentor customizado")
     course: str = Field("data-science", description="Trilha: data-science | ai-engineering")
+    variante: int = Field(
+        0,
+        ge=0,
+        le=50,
+        description="0 = primeira aula; >0 = nova explicação do mesmo tópico",
+    )
+
+
+class LessonVersionRequest(BaseModel):
+    topic: str = Field(..., min_length=2, description="Tópico da aula")
+    course: str = Field("data-science", description="Trilha da aula")
+    semester: int = Field(1, ge=0, description="Semestre (DS) ou estágio (IA)")
+    module: int = Field(1, ge=1, description="Módulo dentro do semestre/estágio")
+    content: str = Field(..., min_length=200, description="Markdown completo da aula")
+    model: str | None = Field(None, description="Modelo que gerou a aula")
 
 
 class LessonChatRequest(BaseModel):
@@ -146,6 +171,7 @@ async def generate_lesson(request: LessonGenerateRequest):
             force_coder=request.force_coder,
             custom_model=request.model,
             course=request.course,
+            variante=request.variante,
         ),
         media_type="text/event-stream",
         headers={
@@ -153,6 +179,62 @@ async def generate_lesson(request: LessonGenerateRequest):
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.post("/lesson/versions")
+async def save_version(request: LessonVersionRequest):
+    """
+    Guarda o markdown de uma aula para o aluno poder voltar a ela depois.
+
+    O frontend chama ao terminar o streaming. Texto idêntico ao da última
+    versão do mesmo tópico é reaproveitado (não cria cópia) e as versões mais
+    antigas são podadas ao passar do teto configurado.
+    """
+    topic_id = normalize_topic_id(request.topic)
+    version = save_lesson_version(
+        topic_id=topic_id,
+        topic=request.topic,
+        course=request.course,
+        semester=request.semester,
+        module=request.module,
+        content=request.content,
+        model=request.model,
+    )
+    return {
+        "version": version,
+        "total": len(list_lesson_versions(topic_id, request.course)),
+    }
+
+
+@router.get("/lesson/versions")
+async def get_versions(topic: str, course: str = "data-science"):
+    """Lista as versões guardadas de um tópico (sem o markdown completo)."""
+    topic_id = normalize_topic_id(topic)
+    versoes = list_lesson_versions(topic_id, course)
+    return {
+        "topic_id": topic_id,
+        "course": course,
+        "total": len(versoes),
+        "max": max(1, int(settings.LESSON_VERSIONS_MAX)),
+        "versions": versoes,
+    }
+
+
+@router.get("/lesson/versions/{version_id}")
+async def get_version(version_id: int):
+    """Conteúdo completo de uma versão guardada."""
+    version = get_lesson_version(version_id)
+    if version is None:
+        raise HTTPException(status_code=404, detail="Versão não encontrada")
+    return version
+
+
+@router.delete("/lesson/versions/{version_id}")
+async def remove_version(version_id: int):
+    """Apaga uma versão guardada."""
+    if not delete_lesson_version(version_id):
+        raise HTTPException(status_code=404, detail="Versão não encontrada")
+    return {"deleted": True, "id": version_id}
 
 
 @router.post("/lesson/chat")

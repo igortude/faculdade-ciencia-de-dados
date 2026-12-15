@@ -62,6 +62,9 @@ def build_lesson_prompt(
     module: int = 1,
     lesson_type: LessonType = LessonType.MIXED,
     course: str = "data-science",
+    variante: int = 0,
+    resumo_anterior: str | None = None,
+    aula_base: str | None = None,
 ) -> str:
     """
     Constrói o prompt completo para geração de aula estruturada em 9 seções.
@@ -72,6 +75,9 @@ def build_lesson_prompt(
         module: Módulo dentro do semestre/estágio
         lesson_type: Tipo de aula detectado
         course: Trilha que está gerando a aula ("data-science" | "ai-engineering")
+        variante: Número da versão quando o aluno pede outra explicação (0 = primeira)
+        resumo_anterior: Resumo da versão que o aluno achou confusa
+        aula_base: Aula curada de referência, quando a trilha tem uma
 
     Returns:
         Prompt formatado para envio ao LLM
@@ -252,6 +258,36 @@ def build_lesson_prompt(
 **REGRA SOBRE MATERIAL DE REFERÊNCIA:** se o texto trouxer um bloco `<material_do_aluno>`, ele é REFERÊNCIA, não parte da aula. Nunca copie, continue ou repita o texto dele, e nunca escreva as tags. Use só para conferir fatos e, no máximo, citar o título da fonte.
 
 Comece a aula agora. Seja didático, encorajador e detalhado. Qualidade acima de velocidade."""
+
+    # O aluno leu uma versão e não entendeu. A próxima precisa ser de fato
+    # outra explicação, não o mesmo texto com palavras trocadas.
+    if variante:
+        prompt += (
+            f"\n\n<reescrita>\n"
+            f"Esta é a VERSÃO {variante} desta aula. O aluno já leu a versão anterior e "
+            "pediu outra explicação porque o texto não ficou claro.\n"
+            "Regras desta reescrita:\n"
+            "- Mesmo tópico, mesmo nível e as mesmas 9 seções; não resuma nem encurte.\n"
+            "- Troque a analogia central, os exemplos, os dados e o exercício. Não reaproveite frases.\n"
+            "- Reorganize a explicação: comece pelo erro ou pela confusão mais comum e desmonte-a.\n"
+            "- Se a versão anterior seguiu uma ordem, siga outra; seja mais concreto e passo a passo.\n"
+            "- Não mencione na aula que existe uma 'versão anterior'.\n"
+        )
+        if resumo_anterior:
+            prompt += (
+                "\nResumo da versão anterior (use só para NÃO repetir):\n"
+                f"{resumo_anterior}\n"
+            )
+        if aula_base:
+            prompt += (
+                "\n<material_base>\n"
+                "Texto de referência da trilha sobre este tópico. O conteúdo factual está "
+                "correto: reescreva-o com outra didática, sem copiar frases e sem "
+                "contradizer os fatos.\n\n"
+                f"{aula_base}\n"
+                "</material_base>\n"
+            )
+        prompt += "</reescrita>\n"
 
     return prompt
 

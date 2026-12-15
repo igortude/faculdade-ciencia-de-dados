@@ -84,6 +84,24 @@ def init_db() -> None:
             github_url TEXT
         )
     """)
+
+    # Versões das aulas geradas. O aluno pode pedir outra explicação do mesmo
+    # tópico quando a primeira não ficou clara; cada tentativa fica aqui para
+    # ele comparar e voltar à que entendeu melhor.
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS lesson_versions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            topic_id TEXT NOT NULL,
+            topic TEXT NOT NULL,
+            course TEXT NOT NULL DEFAULT 'data-science',
+            semester INTEGER DEFAULT 1,
+            module INTEGER DEFAULT 1,
+            variant INTEGER NOT NULL DEFAULT 1,
+            model TEXT,
+            content TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+    """)
     
     # Inicializa valores padrão de perfil se não existirem
     cursor.execute("INSERT OR IGNORE INTO student_profile (key, value) VALUES ('study_streak', '0')")
@@ -94,6 +112,10 @@ def init_db() -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_flashcards_due ON flashcards (due)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_projects_status ON projects (status)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_projects_topic_id ON projects (topic_id)")
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_lesson_versions_topic "
+        "ON lesson_versions (topic_id, course, variant)"
+    )
     
     conn.commit()
     conn.close()
@@ -135,6 +157,148 @@ def get_completed_lessons() -> list[dict]:
     conn.close()
     
     return [dict(row) for row in rows]
+
+
+# ---------------------------------------------------------------------------
+# Versões das aulas
+# ---------------------------------------------------------------------------
+
+def _versao_para_dict(row: sqlite3.Row, com_conteudo: bool = True) -> dict:
+    dados = {
+        "id": row["id"],
+        "topic_id": row["topic_id"],
+        "topic": row["topic"],
+        "course": row["course"],
+        "semester": row["semester"],
+        "module": row["module"],
+        "variant": row["variant"],
+        "model": row["model"],
+        "created_at": row["created_at"],
+        "chars": len(row["content"]),
+    }
+    if com_conteudo:
+        dados["content"] = row["content"]
+    return dados
+
+
+def save_lesson_version(
+    topic_id: str,
+    topic: str,
+    course: str,
+    semester: int,
+    module: int,
+    content: str,
+    model: str | None = None,
+) -> dict:
+    """
+    Guarda uma versão da aula e devolve o registro salvo.
+
+    Se o texto for idêntico ao da última versão do mesmo tópico/trilha (por
+    exemplo, abrir de novo uma aula curada), reaproveita o registro em vez de
+    criar uma cópia. As versões mais antigas saem quando o teto é atingido.
+    """
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute(
+        "SELECT * FROM lesson_versions WHERE topic_id = ? AND course = ? "
+        "ORDER BY variant DESC, id DESC LIMIT 1",
+        (topic_id, course),
+    )
+    ultima = cursor.fetchone()
+    if ultima is not None and ultima["content"] == content:
+        conn.close()
+        return _versao_para_dict(ultima)
+
+    cursor.execute(
+        "SELECT COALESCE(MAX(variant), 0) AS maior FROM lesson_versions "
+        "WHERE topic_id = ? AND course = ?",
+        (topic_id, course),
+    )
+    variant = int(cursor.fetchone()["maior"]) + 1
+    agora = datetime.now().isoformat()
+
+    cursor.execute(
+        """
+        INSERT INTO lesson_versions
+            (topic_id, topic, course, semester, module, variant, model, content, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (topic_id, topic, course, semester, module, variant, model, content, agora),
+    )
+    novo_id = cursor.lastrowid
+
+    # Poda: mantém as N versões mais recentes deste tópico/trilha.
+    limite = max(1, int(settings.LESSON_VERSIONS_MAX))
+    cursor.execute(
+        """
+        DELETE FROM lesson_versions
+        WHERE topic_id = ? AND course = ?
+          AND id NOT IN (
+              SELECT id FROM lesson_versions
+              WHERE topic_id = ? AND course = ?
+              ORDER BY variant DESC, id DESC
+              LIMIT ?
+          )
+        """,
+        (topic_id, course, topic_id, course, limite),
+    )
+    conn.commit()
+
+    cursor.execute("SELECT * FROM lesson_versions WHERE id = ?", (novo_id,))
+    salva = cursor.fetchone()
+    conn.close()
+    return _versao_para_dict(salva)
+
+
+def list_lesson_versions(topic_id: str, course: str) -> list[dict]:
+    """Metadados das versões guardadas, da mais antiga para a mais recente."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT * FROM lesson_versions WHERE topic_id = ? AND course = ? "
+        "ORDER BY variant ASC, id ASC",
+        (topic_id, course),
+    )
+    rows = cursor.fetchall()
+    conn.close()
+    return [_versao_para_dict(row, com_conteudo=False) for row in rows]
+
+
+def get_lesson_version(version_id: int) -> dict | None:
+    """Versão completa (com o markdown), ou None se não existir."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM lesson_versions WHERE id = ?", (version_id,))
+    row = cursor.fetchone()
+    conn.close()
+    return _versao_para_dict(row) if row else None
+
+
+def get_latest_lesson_version(topic_id: str, course: str) -> dict | None:
+    """Versão mais recente de um tópico (usada para evitar repetição)."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT * FROM lesson_versions WHERE topic_id = ? AND course = ? "
+        "ORDER BY variant DESC, id DESC LIMIT 1",
+        (topic_id, course),
+    )
+    row = cursor.fetchone()
+    conn.close()
+    return _versao_para_dict(row) if row else None
+
+
+def delete_lesson_version(version_id: int) -> bool:
+    """Apaga uma versão. Retorna False quando ela não existe."""
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM lesson_versions WHERE id = ?", (version_id,))
+    apagou = cursor.rowcount > 0
+    conn.commit()
+    conn.close()
+    return apagou
+
 
 def get_student_profile() -> dict:
     """Retorna todos os campos de perfil do aluno em formato de dicionário."""

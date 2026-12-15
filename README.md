@@ -39,6 +39,10 @@ As capturas usam dados de demonstração e o modelo local `qwen2.5-coder:3b`.
 - **Aulas em 9 seções** — objetivo, conceito intuitivo, técnica, código
   comentado, output esperado, exercício guiado, exercício independente, revisão
   e próximo passo.
+- **Outra explicação, mesmo assunto** — quando a aula não ficou clara, o botão
+  "Nova versão" pede ao mentor uma reescrita com outra analogia, outros exemplos
+  e outro exercício. As versões ficam guardadas (5 por tópico, ajustável em
+  `ADSU_LESSON_VERSIONS`) e um seletor deixa voltar à que entendeu melhor.
 - **Aula em voz alta** — leitura narrada das aulas curadas (vozes neurais
   gratuitas do Edge, com cache). O áudio só é gerado quando o aluno clica em
   "Ouvir Aula"; abrir a aula não sintetiza nada. Lê só o texto: blocos de código

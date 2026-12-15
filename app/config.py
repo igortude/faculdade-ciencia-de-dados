@@ -24,6 +24,9 @@ class Settings:
     # Teto do cache de narração (voz das aulas), em MB. O painel do dashboard
     # pode mudar em tempo real; este valor é o padrão de fábrica.
     AUDIO_CACHE_MB: int = int(os.getenv("ADSU_AUDIO_CACHE_MB", "300"))
+    # Quantas versões da mesma aula ficam guardadas por tópico e trilha. Ao
+    # passar do teto, a mais antiga é apagada para abrir espaço.
+    LESSON_VERSIONS_MAX: int = int(os.getenv("ADSU_LESSON_VERSIONS", "5"))
     PORT: int = int(os.getenv("PORT", "8000"))
     ALLOWED_ORIGINS: list = [
         orig.strip()
