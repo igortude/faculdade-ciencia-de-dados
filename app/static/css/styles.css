@@ -56,6 +56,55 @@ body {
     -moz-osx-font-smoothing: grayscale;
 }
 
+/* Selects nativos: no tema escuro o WebKit/GTK pode desenhar o texto e a
+   lista com cores do tema do sistema (texto claro sobre fundo claro). Aqui o
+   controle, a seta e as opções são pintados pelo app. */
+select {
+    color-scheme: dark;
+    -webkit-appearance: none;
+    appearance: none;
+    background-color: var(--bg-surface);
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%23a1a1aa' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 11px;
+    color: var(--text-primary);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 8px;
+    padding: 8px 32px 8px 10px;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+select:focus {
+    border-color: var(--accent-primary);
+    outline: none;
+}
+
+select:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+select option {
+    background-color: #16181e;
+    color: var(--text-primary);
+}
+
+select optgroup {
+    background-color: #0f1116;
+    color: var(--text-secondary);
+    font-style: normal;
+    font-weight: 600;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+}
+
+.select-block {
+    width: 100%;
+}
+
 /* Base App Layout */
 .app-container {
     display: flex;
@@ -726,11 +775,7 @@ body {
 }
 
 .audio-rate {
-    padding: 6px 8px;
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.05);
-    color: var(--text-primary);
-    border: 1px solid var(--border-color);
+    padding: 6px 30px 6px 8px;
     font-size: 12px;
     cursor: pointer;
 }
@@ -904,16 +949,8 @@ body {
 }
 
 .dropdown-select {
-    background-color: var(--bg-surface);
-    border: 1px solid var(--border-color);
-    color: var(--text-primary);
-    padding: 8px 12px;
-    border-radius: 8px;
-    font-family: inherit;
+    padding: 8px 32px 8px 12px;
     font-weight: 500;
-    outline: none;
-    cursor: pointer;
-    transition: border-color var(--transition-speed);
 }
 
 .dropdown-select:focus {
@@ -1312,13 +1349,9 @@ body {
 }
 
 .lesson-version-select {
-    padding: 7px 10px;
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.05);
-    color: var(--text-primary, #fff);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    font-size: 13px;
-    max-width: 260px;
+    padding: 7px 32px 7px 10px;
+    max-width: 280px;
+    min-width: 180px;
 }
 
 .btn-new-version {
